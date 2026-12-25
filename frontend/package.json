@@ -20,7 +20,7 @@
     "@floating-ui/react": "^0.27.20",
     "@tailwindcss/postcss": "^4.3.5",
     "arctic": "^3.7.0",
-    "axios": "^1.21.1",
+    "axios": "^1.23.0",
     "axios-case-converter": "^2.0.3",
     "d3-geo": "^3.1.2",
     "framer-motion": "^14.14.0",
