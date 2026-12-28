@@ -6,14 +6,16 @@ import * as SourcesBackfillStories from "./SourcesBackfill.stories";
 
 # Sources backfill
 
-A master-detail wizard for adding provenance to publications that have none: a
-queue of source-less publications on the left, the editor for the selected one
-on the right. Reached from the admin panel at `/admin/publications/sources`.
+A master-detail wizard for writing what publications are missing: a queue of
+the publications with a **gap** on the left, the editor for the selected one on
+the right. A gap is sources in either language, or the sources or the notes in
+one language. Reached from the admin panel at `/admin/publications/sources`.
 
 ## Composition
 
 - **`SourcesBackfill`** (default export) — the orchestrator. It takes the
-  `queue` — the source-less publications, read where the page is rendered —
+  `gap` and the `queue` — the publications with that gap, read where the page
+  is rendered —
   brings the state the wizard edits them through, tracks the current position and
   save state, and wires Save / Skip. The wizard opens on the first record rather
   than on a spinner; there is no fetch on mount.
@@ -22,7 +24,9 @@ on the right. Reached from the admin panel at `/admin/publications/sources`.
   rendered and a11y-checked in isolation.
 - **`SourcesQueue`** — the queue listbox (see below).
 - **`BackfillStep`** — the detail pane: the selected publication's identifying
-  context, the shared `SourcesEditor`, and the Skip / Save & next actions.
+  context, the shared `SourcesEditor`, or the `NotesField` for a gap of notes,
+  and the Skip / Save & next actions.
+- **`GapChoice`** — the choice of gap above the queue (see below).
 
 <Canvas of={SourcesBackfillStories.Populated} />
 
@@ -37,13 +41,29 @@ on the right. Reached from the admin panel at `/admin/publications/sources`.
 <Description of={SourcesBackfillStories.Empty} />
 <Canvas of={SourcesBackfillStories.Empty} />
 
+## Gaps
+
+A button for each gap leads to its queue, at
+`/admin/publications/sources?missing=` and the gap. Notes are optional, so a gap
+of notes lists only the publications with notes in the other language. Leaving
+with an edit that is not saved asks first, since the edit is lost.
+
+<Description of={SourcesBackfillStories.Gaps} />
+<Canvas of={SourcesBackfillStories.Gaps} />
+
+<Description of={SourcesBackfillStories.MissingInOneLanguage} />
+<Canvas of={SourcesBackfillStories.MissingInOneLanguage} />
+
+<Description of={SourcesBackfillStories.MissingNotes} />
+<Canvas of={SourcesBackfillStories.MissingNotes} />
+
 ## Queue
 
 The queue is a [queue listbox](?path=/docs/components-queue-listbox--docs): one
 tab stop, arrow / Home / End move the selection (via `aria-activedescendant`),
 and a click jumps straight to a publication. A dot marks whether each
-publication has **saved** sources in either language, and the panel header
-counts the entries still missing sources. Both change when a save lands, never for an unsaved draft. A
+publication's gap is filled and **saved**, and the panel header counts the
+entries that still have it. Both change when a save lands, never for an unsaved draft. A
 sourced publication's option is named by its title followed by “— sourced”.
 
 <Canvas of={SourcesBackfillStories.Queue} />
@@ -51,7 +71,7 @@ sourced publication's option is named by its title followed by “— sourced”
 ## Step
 
 The detail pane shows the publication's context and progress. **Save & next** is
-disabled until a source is written — **Skip** moves past a publication you can't
+disabled until the gap is filled — **Skip** moves past a publication you can't
 source. Edits are written to the row in the store, and saving sends them with
 `update`. **Skip** puts the row back the way it was saved. On the last
 publication in the queue the button reads just **Save**, because there is no

@@ -9,10 +9,13 @@ import {
   resetAll,
 } from "modules/publication/store";
 import { ComponentProps, FC, useState } from "react";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { paragraph } from "test/rich-text-fixtures";
+import { focusEditor } from "test/slate";
 
 import {
   BackfillStep,
+  GapChoice,
   SourcesBackfillView,
   SourcesQueue,
 } from "./SourcesBackfill";
@@ -54,6 +57,7 @@ const meta = {
   component: SourcesBackfillView,
   args: {
     ids: [1, 2, 3],
+    gap: "sources",
     position: 0,
     saving: false,
     onSelect: fn(),
@@ -91,6 +95,7 @@ const persistDraft = (id: PublicationId) =>
  */
 const InteractiveView: FC<ComponentProps<typeof SourcesBackfillView>> = ({
   ids = [1, 2, 3],
+  gap,
   onSelect,
   onSave,
   onSkip,
@@ -103,6 +108,7 @@ const InteractiveView: FC<ComponentProps<typeof SourcesBackfillView>> = ({
   return (
     <SourcesBackfillView
       ids={ids}
+      gap={gap}
       position={position}
       saving={false}
       onSelect={(p) => {
@@ -189,7 +195,12 @@ export const Empty: Story = {
  */
 export const Queue: Story = {
   render: (args) => (
-    <SourcesQueue ids={[1, 2, 3]} activeId={1} onSelect={args.onSelect} />
+    <SourcesQueue
+      ids={[1, 2, 3]}
+      gap={args.gap}
+      activeId={1}
+      onSelect={args.onSelect}
+    />
   ),
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
@@ -222,6 +233,7 @@ export const LastStep: Story = {
   render: (args) => (
     <BackfillStep
       id={1}
+      gap={args.gap}
       position={11}
       total={12}
       saving={false}
@@ -244,6 +256,7 @@ export const Step: Story = {
   render: (args) => (
     <BackfillStep
       id={1}
+      gap={args.gap}
       position={0}
       total={12}
       saving={false}
@@ -269,5 +282,116 @@ export const Step: Story = {
       "Caldwell, Helen. Introduction to Dom Casmurro.",
     );
     await expect(save).toBeEnabled();
+  },
+};
+
+/**
+ * The sources missing in one language: a publication with sources only in
+ * Portuguese is missing them in English. The play test checks that "Save &
+ * next" stays disabled with the Portuguese source it has, and is enabled by an
+ * English one.
+ */
+export const MissingInOneLanguage: Story = {
+  args: { gap: "sourcesEn", ids: [1] },
+  beforeEach: () => {
+    resetAll(store);
+    hydrate(store, [
+      {
+        ...publication(1, "Dom Casmurro"),
+        sourcesPt: ["Caldwell, Helen. Introdução, 1953."],
+      },
+      publication(2, "The Devil to Pay"),
+    ]);
+  },
+  render: (args) => (
+    <BackfillStep
+      id={1}
+      gap={args.gap}
+      position={0}
+      total={2}
+      saving={false}
+      onSave={args.onSave}
+      onSkip={args.onSkip}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const save = canvas.getByRole("button", { name: "Save & next" });
+
+    await expect(save).toBeDisabled();
+    await userEvent.click(
+      english(canvas).getByRole("button", { name: "Add source" }),
+    );
+    await userEvent.type(
+      english(canvas).getByLabelText("Source 1"),
+      "Caldwell, Helen. Introduction, 1953.",
+    );
+    await expect(save).toBeEnabled();
+  },
+};
+
+/**
+ * The notes missing in one language: the pane has the notes field, with the
+ * notes in the other language to write them from. The play test writes the
+ * English notes, which enables "Save & next".
+ */
+export const MissingNotes: Story = {
+  args: { gap: "notesEn", ids: [1] },
+  beforeEach: () => {
+    resetAll(store);
+    hydrate(store, [
+      {
+        ...publication(1, "Dom Casmurro"),
+        notesPt: [paragraph("A primeira tradução inglesa.")],
+        notesEn: null,
+      },
+      publication(2, "The Devil to Pay"),
+    ]);
+  },
+  render: MissingInOneLanguage.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const save = canvas.getByRole("button", { name: "Save & next" });
+
+    await expect(save).toBeDisabled();
+    await expect(
+      await canvas.findByText("A primeira tradução inglesa."),
+    ).toBeVisible();
+    await focusEditor(
+      await canvas.findByRole("textbox", { name: "Notes in English" }),
+    );
+    await userEvent.keyboard("The first English translation.");
+    await waitFor(() => expect(save).toBeEnabled());
+  },
+};
+
+/**
+ * The choice of what is missing. The play test chooses the notes missing in
+ * English, and checks that the pressed gap, chosen again, does nothing.
+ */
+export const Gaps: StoryObj<typeof GapChoice> = {
+  args: { gap: "notesPt", onChoose: fn() },
+  render: (args) => (
+    <div className="p-4">
+      <GapChoice {...args} />
+    </div>
+  ),
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const current = canvas.getByRole("button", {
+      name: "Notes only in English",
+    });
+
+    await expect(current).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      canvas.getByText(/Only publications with notes in the other language/),
+    ).toBeVisible();
+    await userEvent.click(current);
+    await expect(args.onChoose).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Notes only in Portuguese" }),
+    );
+    await expect(args.onChoose).toHaveBeenCalledWith("notesEn");
   },
 };

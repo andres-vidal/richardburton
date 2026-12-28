@@ -32,7 +32,7 @@ defmodule RichardBurton.Publication.Index do
       `marked`. Its notes are nil in both languages, whatever notes the
       publication has, and its JSON has no `notes_pt` or `notes_en` key, so
       that a page stays small however long the notes are. `details/3` and
-      `without_sources/0` return listed rows. `all/1` and `search/2` return
+      `missing/1`, when it is asked about sources, return listed rows. `all/1` and `search/2` return
       `FlatPublication` structs whose notes are read from the `publications`
       table, or maps of the fields they are asked for.
 
@@ -75,6 +75,15 @@ defmodule RichardBurton.Publication.Index do
   # The notes in each language, which the view does not hold.
   @notes Language.fields(:notes)
 
+  # The sources in each language.
+  @sources Language.fields(:sources)
+
+  @typedoc """
+  A **gap**, what a publication can be missing: `:sources` for sources in
+  either language, or the field of its sources or its notes in one language.
+  """
+  @type gap :: :sources | :sources_pt | :sources_en | :notes_pt | :notes_en
+
   @doc "Name of the response header carrying the index's total count."
   @spec count_header() :: String.t()
   def count_header, do: @count_header
@@ -110,20 +119,41 @@ defmodule RichardBurton.Publication.Index do
     Repo.aggregate(FlatPublication, :count, :id)
   end
 
-  @doc """
-  Returns `{:ok, rows}`, the listed rows of the publications in the index that
-  cite no source in either language, ordered by id, so the order is the same
-  on every call.
-  """
-  def without_sources do
-    results =
-      from(fp in FlatPublication,
-        where: fragment("cardinality(?) = 0", fp.sources),
-        order_by: [asc: fp.id]
-      )
-      |> Repo.all()
+  @doc "Returns every gap `missing/1` takes."
+  @spec gaps() :: [gap()]
+  def gaps, do: [:sources | @sources ++ @notes]
 
-    {:ok, results}
+  @doc """
+  Returns the publications in the index that have the gap `gap`, ordered by
+  id, so the order is the same on every call.
+
+  For `:sources`, they are the ones that cite no source in either language,
+  and for the sources in one language, the ones that cite none in it. They are
+  listed rows.
+
+  Notes are optional, so a publication without notes is not missing any. For
+  the notes in one language, the publications are the ones that have notes in
+  the other language only. They are whole, with their notes.
+  """
+  @spec missing(gap()) :: [FlatPublication.t()]
+  def missing(gap) do
+    from(fp in FlatPublication, order_by: [asc: fp.id])
+    |> lacking(gap)
+    |> Repo.all()
+  end
+
+  # Returns `query`, a query of the view, restricted to the publications with
+  # the gap `gap`, and selecting the notes when the gap is of notes.
+  defp lacking(query, gap) when gap in [:sources | @sources] do
+    where(query, [fp], fragment("cardinality(?) = 0", field(fp, ^gap)))
+  end
+
+  defp lacking(query, gap) when gap in @notes do
+    [other] = @notes -- [gap]
+
+    query
+    |> selected([])
+    |> where([stored: p], is_nil(field(p, ^gap)) and not is_nil(field(p, ^other)))
   end
 
   @doc "Returns what `search/2` returns for `term`, with whole rows."

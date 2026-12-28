@@ -42,7 +42,7 @@ export const Default: Story = {
     ).toHaveAttribute("href", "/en/admin/publications/documents");
 
     await expect(
-      canvas.getByRole("link", { name: /Backfill sources/ }),
+      canvas.getByRole("link", { name: /Backfill sources and notes/ }),
     ).toHaveAttribute("href", "/en/admin/publications/sources");
 
     await expect(canvas.getByRole("link", { name: /History/ })).toHaveAttribute(

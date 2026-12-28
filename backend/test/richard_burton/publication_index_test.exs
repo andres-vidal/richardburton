@@ -293,9 +293,9 @@ defmodule RichardBurton.Publication.IndexTest do
     end
   end
 
-  describe "without_sources/0" do
+  describe "missing/1" do
     test "returns only the publications missing sources, ordered by id" do
-      {:ok, results} = Publication.Index.without_sources()
+      results = Publication.Index.missing(:sources)
 
       # The source-less seeds come back; the ones seeded with sources don't.
       expected_titles =
@@ -1272,9 +1272,37 @@ defmodule RichardBurton.Publication.IndexTest do
       assert row.excerpts.title =~ "[[Flor]]"
       refute "notes_pt" in json_keys(row)
 
-      {:ok, unsourced} = Publication.Index.without_sources()
+      unsourced = Publication.Index.missing(:sources)
       assert [row] = Enum.filter(unsourced, &(&1.id == publication.id))
       refute "notes_en" in json_keys(row)
+    end
+
+    test "missing/1 returns whole publications with notes in the other language only",
+         %{publication: publication} do
+      attrs = %{
+        year: 1984,
+        countries: ["GB"],
+        publishers: ["Faber"],
+        authors: ["João Ubaldo Ribeiro"],
+        original_title: "Sargento Getúlio",
+        original_authors: ["João Ubaldo Ribeiro"]
+      }
+
+      [portuguese_only, without_notes] =
+        seed_index([
+          Map.merge(attrs, %{title: "Sergeant Getúlio", notes_pt: @notas}),
+          Map.merge(attrs, %{title: "Sergeant Getulio, again"})
+        ])
+
+      seeded = [publication.id, portuguese_only.id, without_notes.id]
+      missing = fn gap -> Enum.filter(Publication.Index.missing(gap), &(&1.id in seeded)) end
+
+      assert [row] = missing.(:notes_en)
+      assert %FlatPublication{notes_pt: @notas, notes_en: nil} = row
+      assert row.id == portuguese_only.id
+      assert "notes_en" in json_keys(row)
+
+      assert [] == missing.(:notes_pt)
     end
 
     test "all/0 and search/1 return them in both languages", %{publication: publication} do
@@ -1372,7 +1400,7 @@ defmodule RichardBurton.Publication.IndexTest do
 
     test "a publication with sources in either language is not unsourced",
          %{publication: publication} do
-      {:ok, unsourced} = Publication.Index.without_sources()
+      unsourced = Publication.Index.missing(:sources)
       refute Enum.any?(unsourced, &(&1.id == publication.id))
 
       [english_only] =
@@ -1389,8 +1417,12 @@ defmodule RichardBurton.Publication.IndexTest do
           }
         ])
 
-      {:ok, unsourced} = Publication.Index.without_sources()
+      unsourced = Publication.Index.missing(:sources)
       refute Enum.any?(unsourced, &(&1.id == english_only.id))
+
+      # It is missing sources in Portuguese, and none in English.
+      assert Enum.any?(Publication.Index.missing(:sources_pt), &(&1.id == english_only.id))
+      refute Enum.any?(Publication.Index.missing(:sources_en), &(&1.id == english_only.id))
     end
   end
 end

@@ -293,8 +293,8 @@
   "admin": {
     "newTitle": "Add publications",
     "newDescription": "Bulk-enter or upload new publications, review them, and insert them into the database.",
-    "sourcesTitle": "Backfill sources",
-    "sourcesDescription": "Work through the publications that are missing sources and add their provenance.",
+    "sourcesTitle": "Backfill sources and notes",
+    "sourcesDescription": "Work through the publications that are missing sources, or missing notes in one language.",
     "duplicatesTitle": "Review duplicates",
     "duplicatesDescription": "Records that look like the same publication entered twice — merge them, or say they are different.",
     "historyTitle": "History",
@@ -324,7 +324,7 @@
     "admin": "Admin",
     "adminTitle": "Admin tools",
     "historyPage": "Every change to the database — who did what, and when. Any change still reconcilable with the current state can be undone.",
-    "sourcesPage": "Add sources to publications that are missing them.",
+    "sourcesPage": "Add the sources that publications are missing, and write their notes in the language they lack.",
     "deletedPage": "Records removed from the database. Restoring brings one back exactly as it was.",
     "duplicatesPage": "Records that look like the same publication entered more than once. Merge them, or say they are different — an answer is remembered.",
     "accessPage": "Who can work on the database, and what they may do.",
@@ -473,16 +473,22 @@
     "scope": "The <name>R&I</name> platform’s data collection includes titles of books from Brazilian literature translated into English. It doesn’t include titles of anthologies, collections or works published in magazines, newspapers and/or electronic media."
   },
   "backfill": {
-    "queue": "Publications missing sources",
+    "queue": "Publications missing {gap, select, sources {sources} sourcesPt {sources in Portuguese} sourcesEn {sources in English} notesPt {notes in Portuguese} other {notes in English}}",
     "save": "Save",
     "saveAndNext": "Save & next",
-    "missingSources": "Missing sources",
+    "missing": "Missing {gap, select, sources {sources} sourcesPt {sources in Portuguese} sourcesEn {sources in English} notesPt {notes in Portuguese} other {notes in English}}",
+    "gaps": "What is missing",
+    "gap": "{gap, select, sources {No sources} sourcesPt {No sources in Portuguese} sourcesEn {No sources in English} notesPt {Notes only in English} other {Notes only in Portuguese}}",
+    "notesGap": "Only publications with notes in the other language are listed.",
+    "leaveTitle": "Leave without saving?",
+    "leaveMessage": "What you wrote here and did not save will be lost.",
+    "leave": "Leave",
     "allCaughtUp": "All caught up",
-    "allCaughtUpDetail": "Every publication already has sources.",
+    "allCaughtUpDetail": "{gap, select, sources {Every publication already has sources.} sourcesPt {Every publication already has sources in Portuguese.} sourcesEn {Every publication already has sources in English.} notesPt {Every publication with notes in English has them in Portuguese too.} other {Every publication with notes in Portuguese has them in English too.}}",
     "backToIndex": "Back to the index",
     "line": "{originalTitle} — {originalAuthors} · {year} · {countries} · {publishers}",
     "skip": "Skip",
-    "sourced": "— sourced"
+    "filled": "{gap, select, sources {— sourced} sourcesPt {— sourced} sourcesEn {— sourced} notesPt {— with notes} other {— with notes}}"
   },
   "access": {
     "roleToInvite": "Role to invite as",

@@ -10,7 +10,7 @@ const meta = {
     items: [
       { label: "Home", href: "/" },
       { label: "Admin", href: "/admin" },
-      { label: "Backfill sources" },
+      { label: "Backfill sources and notes" },
     ],
   },
   decorators: [
@@ -41,12 +41,11 @@ export const Default: Story = {
       "/en/admin",
     );
     // The current page is announced but not a link.
-    await expect(canvas.getByText("Backfill sources")).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
     await expect(
-      canvas.queryByRole("link", { name: "Backfill sources" }),
+      canvas.getByText("Backfill sources and notes"),
+    ).toHaveAttribute("aria-current", "page");
+    await expect(
+      canvas.queryByRole("link", { name: "Backfill sources and notes" }),
     ).not.toBeInTheDocument();
   },
 };

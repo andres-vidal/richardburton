@@ -14,6 +14,7 @@ import {
   appendIndex,
   createId,
   discardEdit,
+  discardEdits,
   duplicate,
   fieldValueFamily,
   forget,
@@ -325,6 +326,19 @@ describe("edits", () => {
     setField(store, 1, "title", "Dom Casmurro (rev.)");
     discardEdit(store, 1);
     expect(hasUnsavedEdit(store)).toBe(false);
+  });
+
+  test("discardEdits puts every edited row back the way it was saved", () => {
+    hydrate(store, [saved(1, "Dom Casmurro"), saved(2, "Iracema")]);
+    setField(store, 1, "title", "Dom Casmurro (rev.)");
+    setField(store, 2, "title", "Iracema (rev.)");
+
+    discardEdits(store);
+
+    expect(hasUnsavedEdit(store)).toBe(false);
+    expect(store.get(fieldValueFamily({ id: 2, key: "title" }))).toBe(
+      "Iracema",
+    );
   });
 
   test("hasUnsavedEdit reads only the store it is given", () => {

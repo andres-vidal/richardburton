@@ -4,6 +4,7 @@ import {
   define,
   empty,
   errorCode,
+  isFilled,
   localizedField,
   markedSources,
   marking,
@@ -304,6 +305,24 @@ describe("merged", () => {
     });
 
     expect(merged(winner, [])).toEqual(winner);
+  });
+});
+
+describe("isFilled", () => {
+  const publication = {
+    ...empty(),
+    sourcesPt: ["Uma fonte"],
+    sourcesEn: [" "],
+    notesEn: [paragraph("A note.")],
+  };
+
+  test("is true for what the publication holds, and false for what is blank or absent", () => {
+    expect(isFilled(publication, "sources")).toBe(true);
+    expect(isFilled(publication, "sourcesPt")).toBe(true);
+    expect(isFilled(publication, "sourcesEn")).toBe(false);
+    expect(isFilled(publication, "notesEn")).toBe(true);
+    expect(isFilled(publication, "notesPt")).toBe(false);
+    expect(isFilled(undefined, "sources")).toBe(false);
   });
 });
 

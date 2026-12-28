@@ -12,7 +12,6 @@ import {
   DEFAULT_ATTRIBUTE_VISIBILITY,
   EDITED_FIELDS,
   ErrorScope,
-  LANGUAGES,
   type Language,
   Matched,
   NOTES_KEYS,
@@ -642,30 +641,6 @@ const publicationExcerptsFamily = atomFamily((id: PublicationId) =>
   ),
 );
 
-/**
- * Whether a publication has saved sources in either language, ignoring
- * unsaved edits.
- */
-const hasStoredSourcesFamily = atomFamily((id: PublicationId) =>
-  atom((get) => {
-    const saved = get(savedFamily(id));
-
-    return LANGUAGES.some(
-      (language) => (saved?.[SOURCES_KEYS[language]] ?? []).length > 0,
-    );
-  }),
-);
-
-/**
- * How many rows in the list have no saved sources in either language. A row
- * whose sources are typed but not saved still counts.
- */
-const unsourcedCountAtom = atom(
-  (get) =>
-    get(publicationIdsAtom)?.filter((id) => !get(hasStoredSourcesFamily(id)))
-      .length || 0,
-);
-
 /** Whether nothing is wrong with each row (see `rowErrorFamily`). */
 const isValidFamily = atomFamily((id: PublicationId) =>
   atom((get) => !get(rowErrorFamily(id))),
@@ -783,7 +758,6 @@ const PUBLICATION_FAMILIES = [
   publicationSourcesFamily,
   publicationNotesFamily,
   publicationExcerptsFamily,
-  hasStoredSourcesFamily,
   isValidFamily,
   errorCodeFamily,
   measuredResemblanceFamily,
@@ -906,6 +880,13 @@ function isEdited(store: Store, id: PublicationId): boolean {
  */
 function hasUnsavedEdit(store: Store): boolean {
   return [...knownIds()].some((id) => isEdited(store, id));
+}
+
+/** Cancels every unsaved edit in the store (see `discardEdit`). */
+function discardEdits(store: Store): void {
+  [...knownIds()]
+    .filter((id) => isEdited(store, id))
+    .forEach((id) => discardEdit(store, id));
 }
 
 /**
@@ -1386,6 +1367,7 @@ export {
   contentKey,
   createId,
   discardEdit,
+  discardEdits,
   documentOf,
   DRAFT_ID,
   drawnCountAtom,
@@ -1442,9 +1424,7 @@ export {
   setFocusedRowId,
   setResemblances,
   setSources,
-  hasStoredSourcesFamily,
   totalIndexCountAtom,
-  unsourcedCountAtom,
   uncheckedCountAtom,
   validCountAtom,
   visibleAttributesAtom,

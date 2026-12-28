@@ -3,6 +3,7 @@ import {
   seedCorpus,
   openPublicationModal,
   inPortuguese,
+  CORPUS_SIZE,
   CORPUS_UNSOURCED,
 } from "./helpers";
 
@@ -120,4 +121,91 @@ test("skipping a publication discards its edits and moves on", async ({
       .getByRole("tabpanel", { name: "English" })
       .getByText("No sources yet."),
   ).toBeVisible();
+});
+
+test("the wizard finds what each language lacks, drafts it from the other, and asks before it drops an edit", async ({
+  page,
+}) => {
+  await seedCorpus(page);
+  await page.goto("/admin/publications/sources");
+
+  const options = page.getByRole("listbox").getByRole("option");
+  const gap = (name: string) =>
+    page.getByRole("group", { name: "What is missing" }).getByRole("button", {
+      name,
+    });
+  const english = page.getByRole("tabpanel", { name: "English" });
+  const portuguese = page.getByRole("tabpanel", { name: "Português" });
+  await expect(options).toHaveCount(CORPUS_UNSOURCED);
+
+  // The corpus's sources are all in English, so every publication is missing
+  // them in Portuguese, also the three that the first queue leaves out.
+  await gap("No sources in Portuguese").click();
+  await expect(page).toHaveURL(/missing=sourcesPt$/);
+  await expect(options).toHaveCount(CORPUS_SIZE);
+
+  // One of the three has its Portuguese list drafted from the English one.
+  const save = page.getByRole("button", { name: /^Save/ });
+  await options.filter({ hasText: "The Hour of the Star" }).click();
+  await expect(english.getByRole("textbox", { name: "Source 1" })).toHaveValue(
+    "Pontiero, Giovanni. Afterword.",
+  );
+  await expect(save).toBeDisabled();
+  await portuguese
+    .getByRole("button", { name: "Draft the sources from English" })
+    .click();
+  await expect(
+    portuguese.getByRole("textbox", { name: "Source 1" }),
+  ).toHaveValue("[pt] Pontiero, Giovanni. Afterword.");
+  await save.click();
+  await expect(
+    page.getByRole("option", { name: /The Hour of the Star.*sourced/ }),
+  ).toBeVisible();
+
+  // A source typed and not saved is kept when leaving is cancelled, and is
+  // lost when it is not.
+  await options.filter({ hasText: "Barren Lives" }).click();
+  await portuguese.getByRole("button", { name: "Add source" }).click();
+  await page.keyboard.type("Nota do tradutor.");
+  await gap("Notes only in Portuguese").click();
+  const question = page.getByRole("dialog", { name: "Leave without saving?" });
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    portuguese.getByRole("textbox", { name: "Source 1" }),
+  ).toHaveValue("Nota do tradutor.");
+  await gap("Notes only in Portuguese").click();
+  await question.getByRole("button", { name: "Leave" }).click();
+
+  // No publication has notes, so none lacks them in one language only.
+  await expect(page.getByText("All caught up")).toBeVisible();
+
+  // Once one has notes in Portuguese, it is queued for its English ones.
+  await page.goto("/");
+  const dialog = await openPublicationModal(page, "Barren Lives");
+  await dialog.getByRole("button", { name: "Edit" }).click();
+  await dialog
+    .getByRole("tablist", { name: "Language of the notes" })
+    .getByRole("tab", { name: "Português" })
+    .click();
+  await dialog.getByRole("textbox", { name: "Notes in Portuguese" }).click();
+  await page.keyboard.type("Romance de 1938.");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("button", { name: "Edit" })).toBeVisible();
+
+  await page.goto("/admin/publications/sources?missing=notesEn");
+  await expect(options).toHaveText(["Barren Lives"]);
+  await page
+    .getByRole("button", { name: "Draft the notes from Portuguese" })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "Notes in English" }),
+  ).toContainText("[en] Romance de 1938.");
+  await save.click();
+  await expect(
+    page.getByRole("option", { name: /Barren Lives.*with notes/ }),
+  ).toBeVisible();
+
+  // Read again, the queue is empty: nothing is left to translate.
+  await page.reload();
+  await expect(page.getByText("All caught up")).toBeVisible();
 });
