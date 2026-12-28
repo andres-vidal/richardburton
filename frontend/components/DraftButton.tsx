@@ -36,7 +36,9 @@ import { useModal } from "./Modal";
  * The translations always go to the `onDrafted` that was given when the press
  * was made, so it can rely on the `texts` it was given with.
  *
- * A draft that is still running when the button unmounts is discarded.
+ * While a draft runs, a Cancel draft button beside this one stops it, and
+ * nothing is passed on. The focus then goes back to this button. A draft that
+ * is still running when the button unmounts is stopped too.
  *
  * While the browser downloads the translation model, the button shows how
  * much of it has arrived, and while it translates, that it is drafting. When
@@ -75,16 +77,23 @@ const DraftButton: FC<{
     replaces.current = Boolean(replacing);
   });
 
-  // Whether the button is mounted, for a draft that finishes after it is not.
-  const mounted = useRef(false);
+  // Stops the draft that is running, or null before the first draft.
+  const controller = useRef<AbortController | null>(null);
+
+  useEffect(() => () => controller.current?.abort(), []);
+
+  const button = useRef<HTMLButtonElement>(null);
+  // Whether a draft was just stopped, so the button is to take the focus from
+  // the Cancel draft button, which goes away. A running button is disabled and
+  // cannot take it before the render that follows.
+  const stopped = useRef(false);
 
   useEffect(() => {
-    mounted.current = true;
-
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+    if (stopped.current && !running) {
+      stopped.current = false;
+      button.current?.focus();
+    }
+  }, [running]);
 
   useEffect(() => {
     let current = true;
@@ -101,17 +110,26 @@ const DraftButton: FC<{
   // Translates `texts` and passes the translations on. `asked` says whether
   // the person already agreed to replace the text written. Without it, the
   // translations are held and the question is asked when text was written
-  // while the draft ran. Nothing is passed on once the button has unmounted.
+  // while the draft ran. Nothing is passed on when the draft was
+  // stopped.
   async function draft(asked: boolean) {
     confirmation.close();
     setFailed(false);
     setLoaded(null);
     setRunning(true);
 
-    try {
-      const translations = await translateAll(texts, from, to, setLoaded);
+    const { signal } = (controller.current = new AbortController());
 
-      if (!mounted.current) return;
+    try {
+      const translations = await translateAll(
+        texts,
+        from,
+        to,
+        (share) => !signal.aborted && setLoaded(share),
+        signal,
+      );
+
+      if (signal.aborted) return;
 
       // `settle` runs first, since it must run even when `replaces` is set.
       const written = settle?.() || replaces.current;
@@ -123,10 +141,18 @@ const DraftButton: FC<{
         onDrafted(translations);
       }
     } catch {
-      setFailed(true);
+      if (!signal.aborted) setFailed(true);
     } finally {
-      setRunning(false);
+      // A stopped draft may end after another one has started.
+      if (!signal.aborted) setRunning(false);
     }
+  }
+
+  // Stops the draft that is running.
+  function stop() {
+    controller.current?.abort();
+    stopped.current = true;
+    setRunning(false);
   }
 
   // Passes on the held translations, which the person agreed to.
@@ -150,8 +176,9 @@ const DraftButton: FC<{
 
   return available === null ? null : (
     <div className="flex flex-col gap-1 items-end">
-      <div className="flex gap-1.5 items-center">
+      <div className="flex flex-wrap gap-1.5 justify-end items-center">
         <Button
+          ref={button}
           label={shown}
           variant="outline"
           width="fit"
@@ -160,6 +187,15 @@ const DraftButton: FC<{
           disabled={!available || texts.every((text) => text.trim() === "")}
           onClick={() => (replacing ? confirmation.open() : draft(false))}
         />
+        {running && (
+          <Button
+            label={t("cancel")}
+            variant="outline"
+            width="fit"
+            size="small"
+            onClick={stop}
+          />
+        )}
         {!available && (
           <InfoHint label={t("unavailableLabel")} message={t("unavailable")} />
         )}

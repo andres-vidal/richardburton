@@ -31,7 +31,7 @@ type DownloadProgressEvent = Event & { loaded: number };
 
 /** A translator for one language pair. */
 type BuiltInTranslator = {
-  translate(input: string): Promise<string>;
+  translate(input: string, options?: { signal?: AbortSignal }): Promise<string>;
   destroy(): void;
 };
 
@@ -39,7 +39,10 @@ type BuiltInTranslator = {
 type TranslatorFactory = {
   availability(pair: LanguagePair): Promise<TranslatorAvailability>;
   create(
-    pair: LanguagePair & { monitor?: (monitor: EventTarget) => void },
+    pair: LanguagePair & {
+      monitor?: (monitor: EventTarget) => void;
+      signal?: AbortSignal;
+    },
   ): Promise<BuiltInTranslator>;
 };
 
@@ -124,12 +127,16 @@ function canTranslate(from: Language, to: Language): Promise<boolean> {
  * downloads, `onProgress` receives the share downloaded, from 0 to 1. The
  * translator is destroyed once the texts are translated, and when a
  * translation fails, in which case the returned promise rejects.
+ *
+ * Aborting `signal` stops the work, and the returned promise rejects. The
+ * browser decides whether it goes on downloading the model.
  */
 async function translateAll(
   texts: string[],
   from: Language,
   to: Language,
   onProgress?: (loaded: number) => void,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   const factory = translatorFactory();
   if (!factory) throw new Error("This browser has no Translator API.");
@@ -137,6 +144,7 @@ async function translateAll(
   const translator = await factory.create({
     sourceLanguage: from,
     targetLanguage: to,
+    signal,
     monitor: (monitor) =>
       monitor.addEventListener("downloadprogress", (event) =>
         onProgress?.((event as DownloadProgressEvent).loaded),
@@ -147,8 +155,11 @@ async function translateAll(
     const translated: string[] = [];
 
     for (const text of texts) {
+      signal?.throwIfAborted();
       translated.push(
-        text.trim() === "" ? text : await translator.translate(text),
+        text.trim() === ""
+          ? text
+          : await translator.translate(text, { signal }),
       );
     }
 

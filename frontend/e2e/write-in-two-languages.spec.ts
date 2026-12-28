@@ -589,6 +589,58 @@ test("drafting over notes that a tab already holds asks first, cancelling keeps 
   ).toHaveText(["[en] A tradução de Isabel Burton."]);
 });
 
+test("a draft that takes long is cancelled, the notes are kept, and the next draft goes through", async ({
+  page,
+}) => {
+  // The first draft waits for a translation model that never arrives.
+  await page.addInitScript(() => {
+    const { Translator } = self as unknown as {
+      Translator: { create: (options: unknown) => Promise<unknown> };
+    };
+    const create = Translator.create;
+
+    Translator.create = () => {
+      Translator.create = create;
+      return new Promise(() => {});
+    };
+  });
+  await seedCorpus(page);
+  await page.goto("/");
+
+  const dialog = await openPublicationModal(page, "Iraçéma the Honey-Lips");
+  await edit(dialog);
+  await tab(dialog, "Language of the notes", "Português").click();
+  await dialog.getByRole("textbox", { name: "Notes in Portuguese" }).click();
+  await page.keyboard.type("A tradução de Isabel Burton.");
+  await tab(dialog, "Language of the notes", "English").click();
+
+  const draft = dialog.getByRole("button", {
+    name: "Draft the notes from Portuguese",
+  });
+  const cancel = dialog.getByRole("button", { name: "Cancel draft" });
+  await draft.click();
+  await cancel.click();
+  await expect(cancel).toHaveCount(0);
+  await expect(draft).toBeFocused();
+
+  // The curator types the notes instead, and then drafts them after all.
+  const english = dialog.getByRole("textbox", { name: "Notes in English" });
+  await english.click();
+  await page.keyboard.type("Isabel Burton's translation.");
+  await draft.click();
+  await page
+    .getByRole("dialog", { name: "Replace the notes in English?" })
+    .getByRole("button", { name: "Replace" })
+    .click();
+  await expect(english.locator("p")).toHaveText([
+    "[en] A tradução de Isabel Burton.",
+  ]);
+  await save(page, dialog);
+  await expect(
+    dialog.getByRole("region", { name: "Notes" }).locator("div[lang] p"),
+  ).toHaveText(["[en] A tradução de Isabel Burton."]);
+});
+
 test.describe("in a browser without the Translator API", () => {
   test.use({ translator: false });
 
