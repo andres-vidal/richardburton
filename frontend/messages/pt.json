@@ -540,7 +540,8 @@
       "retranslatedEdition": "por {translators} como <link>{title} ({publishers}, {countries})</link>",
       "reissuedEdition": "como <link>{title} ({publishers}, {countries})</link>"
     },
-    "writtenIn": "Escrito em {language, select, pt {português} other {inglês}}"
+    "writtenIn": "Escrito em {language, select, pt {português} other {inglês}}",
+    "readIn": "Ler em {language, select, pt {português} other {inglês}}"
   },
   "notes": {
     "hint": "Visível para todos na página da publicação.",
