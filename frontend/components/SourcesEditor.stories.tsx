@@ -428,9 +428,11 @@ export const ReplacingSources: Story = {
     const question = { name: "Replace the sources in English?" };
 
     await userEvent.click(draft);
-    await expect(
-      await screen.findByText(/the sources in English that are here now/),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen.getByText(/the sources in English that are here now/),
+      ).toBeVisible(),
+    );
     await userEvent.click(
       within(await screen.findByRole("dialog", question)).getByRole("button", {
         name: "Cancel",
