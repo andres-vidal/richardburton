@@ -74,7 +74,7 @@ const NotesEditor: FC<{
                 ? undefined
                 : {
                     title: t("replaceTitle", { language }),
-                    message: t("replaceMessage"),
+                    message: t("replaceMessage", { language }),
                   }
             }
             settle={settle && (() => settle(language))}

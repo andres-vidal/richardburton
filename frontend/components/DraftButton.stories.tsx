@@ -91,7 +91,7 @@ export const Replacing: Story = {
     replacing: {
       title: "Replace the notes in English?",
       message:
-        "The draft takes the place of the notes this tab holds now. You can still edit it before saving.",
+        "The draft takes the place of the notes in English that are here now. You can still edit it before saving.",
     },
   },
   play: async ({ args, canvasElement }) => {
@@ -144,7 +144,7 @@ const WithATarget: FC<ComponentProps<typeof DraftButton>> = (args) => {
             : {
                 title: "Replace the notes in English?",
                 message:
-                  "The draft takes the place of the notes this tab holds now. You can still edit it before saving.",
+                  "The draft takes the place of the notes in English that are here now. You can still edit it before saving.",
               }
         }
         onDrafted={(translations) => {

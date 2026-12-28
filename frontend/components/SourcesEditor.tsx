@@ -195,7 +195,7 @@ const SourcesEditor: FC<{
                 hasSources(value[language])
                   ? {
                       title: t("replaceSourcesTitle", { language }),
-                      message: t("replaceSourcesMessage"),
+                      message: t("replaceSourcesMessage", { language }),
                     }
                   : undefined
               }

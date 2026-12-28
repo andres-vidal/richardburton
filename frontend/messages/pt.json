@@ -399,7 +399,7 @@
     "draftSourcesFrom": "Rascunhar as fontes a partir do {language, select, pt {português} other {inglês}}",
     "sourcesIn": "Fontes em {language, select, pt {português} other {inglês}}",
     "replaceSourcesTitle": "Substituir as fontes em {language, select, pt {português} other {inglês}}?",
-    "replaceSourcesMessage": "O rascunho toma o lugar das fontes que esta aba tem agora. Você ainda pode editá-lo antes de salvar."
+    "replaceSourcesMessage": "O rascunho toma o lugar das fontes em {language, select, pt {português} other {inglês}} que estão aqui agora. Você ainda pode editá-lo antes de salvar."
   },
   "link": {
     "action": "{copied, select, true {Copiado} other {Copiar link}}",
@@ -548,7 +548,7 @@
     "field": "Notas em {language, select, pt {português} other {inglês}}",
     "languages": "Idioma das notas",
     "replaceTitle": "Substituir as notas em {language, select, pt {português} other {inglês}}?",
-    "replaceMessage": "O rascunho toma o lugar das notas que esta aba tem agora. Você ainda pode editá-lo antes de salvar.",
+    "replaceMessage": "O rascunho toma o lugar das notas em {language, select, pt {português} other {inglês}} que estão aqui agora. Você ainda pode editá-lo antes de salvar.",
     "draftFrom": "Rascunhar as notas a partir do {language, select, pt {português} other {inglês}}"
   },
   "richText": {

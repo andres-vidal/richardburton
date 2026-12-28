@@ -399,7 +399,7 @@
     "draftSourcesFrom": "Draft the sources from {language, select, pt {Portuguese} other {English}}",
     "sourcesIn": "Sources in {language, select, pt {Portuguese} other {English}}",
     "replaceSourcesTitle": "Replace the sources in {language, select, pt {Portuguese} other {English}}?",
-    "replaceSourcesMessage": "The draft takes the place of the sources this tab holds now. You can still edit it before saving."
+    "replaceSourcesMessage": "The draft takes the place of the sources in {language, select, pt {Portuguese} other {English}} that are here now. You can still edit it before saving."
   },
   "link": {
     "action": "{copied, select, true {Copied} other {Copy link}}",
@@ -548,7 +548,7 @@
     "field": "Notes in {language, select, pt {Portuguese} other {English}}",
     "languages": "Language of the notes",
     "replaceTitle": "Replace the notes in {language, select, pt {Portuguese} other {English}}?",
-    "replaceMessage": "The draft takes the place of the notes this tab holds now. You can still edit it before saving.",
+    "replaceMessage": "The draft takes the place of the notes in {language, select, pt {Portuguese} other {English}} that are here now. You can still edit it before saving.",
     "draftFrom": "Draft the notes from {language, select, pt {Portuguese} other {English}}"
   },
   "richText": {
