@@ -237,9 +237,50 @@ export const SourcesInBothLanguages: Story = {
 };
 
 /**
+ * A record with notes and sources in both languages lets the reader switch
+ * each to the other language, to compare a translation with the text it was
+ * made from. The play test reads the notes in Portuguese, checks that the
+ * sources stay in English, then goes back to the English notes.
+ */
+export const ReadingTheOtherLanguage: Story = {
+  args: {
+    publication: {
+      ...DOM_CASMURRO,
+      notesPt: [paragraph("A primeira tradução inglesa.")],
+      notesEn: [paragraph("The first English translation.")],
+      sourcesPt: ["Caldwell, Helen. Introdução, 1953."],
+      sourcesEn: ["Caldwell, Helen. Introduction, 1953."],
+    },
+  },
+  play: async () => {
+    const notes = within(screen.getByRole("region", { name: "Notes" }));
+    const sources = within(screen.getByRole("region", { name: "Sources" }));
+
+    await userEvent.click(
+      notes.getByRole("button", { name: "Read in Portuguese" }),
+    );
+    await expect(
+      notes.getByText("A primeira tradução inglesa.").closest("[lang]"),
+    ).toHaveAttribute("lang", "pt");
+    await expect(notes.getByText("Written in Portuguese")).toBeVisible();
+    await expect(
+      sources.getByText("Caldwell, Helen. Introduction, 1953."),
+    ).toBeVisible();
+
+    const back = notes.getByRole("button", { name: "Read in English" });
+    await expect(back).toHaveFocus();
+    await userEvent.click(back);
+    await expect(
+      notes.getByText("The first English translation."),
+    ).toBeVisible();
+    await expect(notes.queryByText(/Written in/)).toBeNull();
+  },
+};
+
+/**
  * A record with sources only in Portuguese shows them to a reader of English,
- * with a line saying they are written in Portuguese, and the list carries
- * `lang="pt"`. The play test checks the line and the list's language.
+ * with a line saying they are written in Portuguese and no button to switch,
+ * and the list carries `lang="pt"`. The play test checks the three.
  */
 export const SourcesInTheOtherLanguage: Story = {
   args: {
@@ -253,6 +294,7 @@ export const SourcesInTheOtherLanguage: Story = {
     const source = screen.getByText(/Bibliografia de Machado de Assis/);
 
     await expect(screen.getByText("Written in Portuguese")).toBeVisible();
+    await expect(screen.queryByRole("button", { name: /Read in/ })).toBeNull();
     await expect(source.closest("ul")).toHaveAttribute("lang", "pt");
   },
 };

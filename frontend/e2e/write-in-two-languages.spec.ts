@@ -256,6 +256,15 @@ test("an admin sources a publication in Portuguese, drafts the English list, and
     dialog.getByRole("region", { name: "Sources" }),
   ).not.toContainText("Written in");
 
+  // The same reader can switch to the Portuguese list, and back.
+  const region = dialog.getByRole("region", { name: "Sources" });
+  await region.getByRole("button", { name: "Read in Portuguese" }).click();
+  await expect(shownSources(dialog)).toHaveText(portuguese);
+  await expect(sourceList(dialog)).toHaveAttribute("lang", "pt");
+  await expect(region).toContainText("Written in Portuguese");
+  await region.getByRole("button", { name: "Read in English" }).click();
+  await expect(sourceList(dialog)).toHaveAttribute("lang", "en");
+
   // The history lists the sources added in each language as a change of its
   // own.
   await dialog.getByText("History", { exact: true }).click();

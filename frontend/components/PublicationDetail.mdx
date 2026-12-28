@@ -96,7 +96,8 @@ has no counterpart in the other. The view shows the notes in the reader's
 language when they are not blank there, and the notes in the other language
 otherwise, with a line that names that language. It shows the sources the same
 way: the reader's language's list when it has any source, and the other list,
-with the line, otherwise. The notes and the list of sources carry the `lang`
+with the line, otherwise. When a text is written in both languages, a button
+above it switches it to the other one. The notes and the list of sources carry the `lang`
 of the language shown, so a screen reader reads them in that language and the
 browser can offer to translate them.
 
@@ -107,6 +108,10 @@ browser can offer to translate them.
 <Description of={PublicationDetailStories.SourcesInBothLanguages} />
 
 <Canvas of={PublicationDetailStories.SourcesInBothLanguages} />
+
+<Description of={PublicationDetailStories.ReadingTheOtherLanguage} />
+
+<Canvas of={PublicationDetailStories.ReadingTheOtherLanguage} />
 
 <Description of={PublicationDetailStories.SourcesInTheOtherLanguage} />
 
