@@ -323,7 +323,7 @@ defmodule RichardBurtonWeb.PublicationControllerTest do
     end
   end
 
-  describe "GET /publications?unsourced" do
+  describe "GET /publications?missing" do
     test "returns only publications that have no sources", %{conn: conn} do
       with_refs = publication_fixture(@iracema)
 
@@ -337,13 +337,36 @@ defmodule RichardBurtonWeb.PublicationControllerTest do
 
       entries =
         conn
-        |> get("#{publication_path(conn, :index)}?unsourced")
+        |> get("#{publication_path(conn, :index)}?missing=sources")
         |> json_response(200)
         |> Map.get("entries")
 
       titles = Enum.map(entries, & &1["title"])
       assert "Unsourced Title" in titles
       refute @iracema.title in titles
+    end
+
+    test "returns the publications that lack sources or notes in one language", %{conn: conn} do
+      publication_fixture(Map.put(@iracema, :sources_pt, ["Uma fonte"]))
+
+      titles = fn gap ->
+        conn
+        |> get("#{publication_path(conn, :index)}?missing=#{gap}")
+        |> json_response(200)
+        |> Map.get("entries")
+        |> Enum.map(& &1["title"])
+      end
+
+      assert [@iracema.title] == titles.("sources_en")
+      assert [] == titles.("sources_pt")
+      assert [] == titles.("notes_en")
+    end
+
+    test "is a 400 for a gap that does not exist", %{conn: conn} do
+      assert %{"error" => "unknown_gap"} ==
+               conn
+               |> get("#{publication_path(conn, :index)}?missing=title")
+               |> json_response(400)
     end
   end
 
@@ -1873,7 +1896,7 @@ defmodule RichardBurtonWeb.PublicationControllerTest do
 
       unsourced =
         meta.conn
-        |> get("#{publication_path(meta.conn, :index)}?unsourced=true")
+        |> get("#{publication_path(meta.conn, :index)}?missing=sources")
         |> json_response(200)
 
       for %{"entries" => [entry]} <- [first_page, later_page, unsourced] do

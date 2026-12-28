@@ -68,6 +68,8 @@ defmodule RichardBurton.FlatPublication do
   # null outside a search.
   @readable_attributes [:id, :excerpts, :marked | @writable_attributes]
 
+  @type t :: %__MODULE__{}
+
   schema "flat_publications" do
     field(:title, :string)
     field(:year, :integer)

@@ -61,14 +61,17 @@ defmodule RichardBurtonWeb.PublicationController do
   `order` keeps them stable when publications are added or deleted between
   requests.
 
-  With `unsourced`, the response holds `entries`, every publication without
-  sources in either language, ordered by id.
+  With `missing`, the response holds `entries`, every publication that is
+  missing what the parameter names, ordered by id: `sources` for sources in
+  either language, or `sources_pt`, `sources_en`, `notes_pt` or `notes_en` (see
+  `Publication.Index.missing/1`). Any other value is a 400 with `unknown_gap`.
 
   Every response but the one for `ids` puts the number of publications in the
   index in the count header (see `Publication.Index.count_header/0`).
 
   Each entry is a listed row, which holds every flat field but `notes_pt` and
-  `notes_en` (see `Publication.Index`).
+  `notes_en` (see `Publication.Index`). The entries that are missing notes in one
+  language are the exception, and hold both fields.
   """
   def index(conn, params = %{"ids" => ids}) do
     entries = Publication.Index.details(Params.integers(ids), params["search"])
@@ -76,9 +79,11 @@ defmodule RichardBurtonWeb.PublicationController do
     json(conn, %{entries: entries})
   end
 
-  def index(conn, %{"unsourced" => _}) do
-    {:ok, results} = Publication.Index.without_sources()
-    conn |> put_total() |> json(%{entries: results})
+  def index(conn, %{"missing" => name}) do
+    case Enum.find(Publication.Index.gaps(), &(to_string(&1) == name)) do
+      nil -> {:error, :unknown_gap}
+      gap -> conn |> put_total() |> json(%{entries: Publication.Index.missing(gap)})
+    end
   end
 
   def index(conn, %{"search" => query}) do

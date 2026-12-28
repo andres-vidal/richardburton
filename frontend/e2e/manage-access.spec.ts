@@ -89,7 +89,7 @@ test("a contributor edits publications but cannot say who may", async ({
     page.getByRole("link", { name: /Add publications/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /Backfill sources/ }),
+    page.getByRole("link", { name: /Backfill sources and notes/ }),
   ).toBeVisible();
 
   // Deciding who has access is not, so it is not offered...

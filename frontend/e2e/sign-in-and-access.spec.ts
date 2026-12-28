@@ -60,7 +60,10 @@ test("a signed-out visitor is turned back from every admin page", async ({
     { address: "/admin/publications/deleted", title: "Deleted publications" },
     { address: "/admin/publications/history", title: "History" },
     { address: "/admin/publications/duplicates", title: "Review duplicates" },
-    { address: "/admin/publications/sources", title: "Backfill sources" },
+    {
+      address: "/admin/publications/sources",
+      title: "Backfill sources and notes",
+    },
     { address: "/admin/vocabulary", title: "Names" },
     { address: "/admin/users", title: "Access" },
   ];

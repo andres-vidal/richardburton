@@ -1,9 +1,11 @@
 import { get, getOrNull, getWithHeaders } from "app/api";
 import { getSession } from "app/session";
+import { snakeCase } from "lodash";
 import { TOTAL_COUNT_HEADER } from "modules/api";
 import { withChanges, type WithChanges } from "modules/publication/history";
 import type {
   FollowedPublication,
+  Gap,
   Matched,
   Publication,
   PublicationHistoryEntry,
@@ -73,7 +75,7 @@ function viewOf(
 export type { PublicationIndex };
 
 // Reads `GET /publications` with `params` as a `PublicationIndex`. A response
-// that is not paged, such as the unsourced queue, has no `order` or `perPage`.
+// that is not paged, such as the ones with a gap, has no `order` or `perPage`.
 // Its rows are then the whole order, and the whole page.
 async function readDatabase(
   params: Record<string, unknown>,
@@ -102,8 +104,13 @@ async function readDatabase(
  */
 export const readIndex = cache((search?: string) => readDatabase({ search }));
 
-/** Reads the publications that cite no source yet, in the order to fill them. */
-export const readUnsourced = cache(() => readDatabase({ unsourced: true }));
+/**
+ * Reads the publications that have the gap `gap`, in the order to fill them.
+ * For a gap of notes, they are the ones with notes in the other language only.
+ */
+export const readMissing = cache((gap: Gap) =>
+  readDatabase({ missing: snakeCase(gap) }),
+);
 
 /** A set of records that look like one publication entered more than once. */
 export type DuplicateCluster = {

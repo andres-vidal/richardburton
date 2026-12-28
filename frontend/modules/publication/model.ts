@@ -762,6 +762,32 @@ function hasSources(sources: string[]): boolean {
 }
 
 /**
+ * A **gap**, what a publication can be missing: `sources` for sources in either
+ * language, or the field of its sources or its notes in one language.
+ */
+type Gap = "sources" | SourcesKey | NotesKey;
+
+/** Every gap, in the order they are offered. */
+const GAPS: Gap[] = ["sources", "sourcesPt", "sourcesEn", "notesPt", "notesEn"];
+
+/** Whether a gap is of notes, and not of sources. */
+function isNotesGap(gap: Gap): gap is NotesKey {
+  return (Object.values(NOTES_KEYS) as Gap[]).includes(gap);
+}
+
+/**
+ * Returns whether `publication` holds what `gap` names. Blank sources and
+ * blank notes count as missing.
+ */
+function isFilled(publication: Publication | undefined, gap: Gap): boolean {
+  if (isNotesGap(gap)) return !isBlank(publication?.[gap]);
+
+  const keys = gap === "sources" ? Object.values(SOURCES_KEYS) : [gap];
+
+  return keys.some((key) => hasSources(publication?.[key] ?? []));
+}
+
+/**
  * The sources a reader of `language` is shown, given the list in each
  * language: the list in that language when it has any source, the list in the
  * other language otherwise, or null when neither has one (see `hasSources`).
@@ -869,7 +895,10 @@ export {
   errorCode,
   empty,
   fromStored,
+  GAPS,
   hasSources,
+  isFilled,
+  isNotesGap,
   HISTORY_ACTIONS,
   idFromText,
   LANGUAGES,
@@ -888,6 +917,7 @@ export {
   SOURCES_KEYS,
 };
 export type {
+  Gap,
   Contrast,
   ErrorScope,
   ContrastedKey,

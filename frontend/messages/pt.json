@@ -293,8 +293,8 @@
   "admin": {
     "newTitle": "Adicionar publicações",
     "newDescription": "Insira ou envie novas publicações em lote, revise-as e adicione-as à base de dados.",
-    "sourcesTitle": "Completar fontes",
-    "sourcesDescription": "Percorra as publicações sem fontes e acrescente sua procedência.",
+    "sourcesTitle": "Completar fontes e notas",
+    "sourcesDescription": "Percorra as publicações sem fontes, ou com notas em um só idioma.",
     "duplicatesTitle": "Revisar duplicatas",
     "duplicatesDescription": "Registros que parecem ser a mesma publicação inserida duas vezes — junte-os ou diga que são diferentes.",
     "historyTitle": "Histórico",
@@ -324,7 +324,7 @@
     "admin": "Administração",
     "adminTitle": "Ferramentas de administração",
     "historyPage": "Todas as mudanças na base de dados — quem fez o quê, e quando. Qualquer mudança ainda compatível com o estado atual pode ser desfeita.",
-    "sourcesPage": "Acrescente fontes às publicações que não as têm.",
+    "sourcesPage": "Acrescente as fontes que faltam às publicações e escreva suas notas no idioma que falta.",
     "deletedPage": "Registros removidos da base de dados. Restaurar traz um de volta exatamente como estava.",
     "duplicatesPage": "Registros que parecem ser a mesma publicação inserida mais de uma vez. Junte-os ou diga que são diferentes — a resposta é lembrada.",
     "accessPage": "Quem pode trabalhar na base de dados e o que pode fazer.",
@@ -473,16 +473,22 @@
     "scope": "O acervo da plataforma <name>R&I</name> reúne títulos de livros da literatura brasileira traduzidos para o inglês. Não inclui títulos de antologias, coletâneas ou obras publicadas em revistas, jornais e/ou meios eletrônicos."
   },
   "backfill": {
-    "queue": "Publicações sem fontes",
+    "queue": "Publicações sem {gap, select, sources {fontes} sourcesPt {fontes em português} sourcesEn {fontes em inglês} notesPt {notas em português} other {notas em inglês}}",
     "save": "Salvar",
     "saveAndNext": "Salvar e seguir",
-    "missingSources": "Sem fontes",
+    "missing": "Sem {gap, select, sources {fontes} sourcesPt {fontes em português} sourcesEn {fontes em inglês} notesPt {notas em português} other {notas em inglês}}",
+    "gaps": "O que falta",
+    "gap": "{gap, select, sources {Sem fontes} sourcesPt {Sem fontes em português} sourcesEn {Sem fontes em inglês} notesPt {Notas só em inglês} other {Notas só em português}}",
+    "notesGap": "Só aparecem publicações com notas no outro idioma.",
+    "leaveTitle": "Sair sem salvar?",
+    "leaveMessage": "O que você escreveu aqui e não salvou será perdido.",
+    "leave": "Sair",
     "allCaughtUp": "Tudo em dia",
-    "allCaughtUpDetail": "Todas as publicações já têm fontes.",
+    "allCaughtUpDetail": "{gap, select, sources {Todas as publicações já têm fontes.} sourcesPt {Todas as publicações já têm fontes em português.} sourcesEn {Todas as publicações já têm fontes em inglês.} notesPt {Todas as publicações com notas em inglês também as têm em português.} other {Todas as publicações com notas em português também as têm em inglês.}}",
     "backToIndex": "Voltar ao índice",
     "line": "{originalTitle} — {originalAuthors} · {year} · {countries} · {publishers}",
     "skip": "Pular",
-    "sourced": "— com fontes"
+    "filled": "{gap, select, sources {— com fontes} sourcesPt {— com fontes} sourcesEn {— com fontes} notesPt {— com notas} other {— com notas}}"
   },
   "access": {
     "roleToInvite": "Perfil do convite",

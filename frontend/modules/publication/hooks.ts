@@ -4,8 +4,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { mapValues } from "lodash";
 import { useMemo } from "react";
 import { useCountryNaming } from "modules/country-names";
-import { Publication, PublicationId, PublicationKey, marking } from "./model";
-import type { ErrorScope, Language, Marking } from "./model";
+import {
+  Publication,
+  PublicationId,
+  PublicationKey,
+  isFilled,
+  marking,
+} from "./model";
+import type { ErrorScope, Gap, Language, Marking } from "./model";
 import {
   areRowIdsVisibleAtom,
   attributeVisibleFamily,
@@ -24,10 +30,8 @@ import {
   publicationFamily,
   publicationIdsAtom,
   savedFamily,
-  hasStoredSourcesFamily,
   matchingCountAtom,
   totalIndexCountAtom,
-  unsourcedCountAtom,
   resemblanceFamily,
   reviewingAtom,
   resemblingCountAtom,
@@ -141,9 +145,12 @@ function usePublicationNotes(id: PublicationId) {
   return useAtomValue(publicationNotesFamily(id));
 }
 
-/** Whether a publication has saved sources in either language. */
-function useHasStoredSources(id: PublicationId) {
-  return useAtomValue(hasStoredSourcesFamily(id));
+/**
+ * Whether the saved copy of a publication holds what `gap` names, whatever its
+ * unsaved edits hold.
+ */
+function useIsFilled(id: PublicationId, gap: Gap) {
+  return isFilled(useAtomValue(savedFamily(id)), gap);
 }
 
 /** The rows something is wrong with, in the order they are shown. */
@@ -260,9 +267,23 @@ function useResemblingPublicationCount() {
   return useAtomValue(resemblingCountAtom);
 }
 
-/** How many rows in the list have no saved sources. */
-function useUnsourcedPublicationCount() {
-  return useAtomValue(unsourcedCountAtom);
+/**
+ * How many rows in the list have the gap `gap` in their saved copy. A row whose
+ * gap is filled but not saved still counts.
+ */
+function useGapCount(gap: Gap) {
+  const count = useMemo(
+    () =>
+      atom(
+        (get) =>
+          get(publicationIdsAtom)?.filter(
+            (id) => !isFilled(get(savedFamily(id)), gap),
+          ).length ?? 0,
+      ),
+    [gap],
+  );
+
+  return useAtomValue(count);
 }
 
 /** How many publications the database holds, or null before the index says. */
@@ -307,7 +328,7 @@ export {
   useAreRowIdsVisible,
   useBatchNames,
   useErrorSentences,
-  useHasStoredSources,
+  useIsFilled,
   useHiddenAttributes,
   useIsAttributeVisible,
   useInvalidPublicationIds,
@@ -327,7 +348,7 @@ export {
   usePublicationExcerpts,
   usePublicationMarkedField,
   usePublicationMarking,
-  useUnsourcedPublicationCount,
+  useGapCount,
   usePublicationResemblance,
   useResemblingPublicationCount,
   useReviewing,
