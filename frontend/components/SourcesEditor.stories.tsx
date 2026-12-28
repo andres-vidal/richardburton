@@ -329,6 +329,38 @@ export const DraftedFromPortuguese: Story = {
 };
 
 /**
+ * A source that was added and not typed into does not count as written: its
+ * tab still says it is empty, and a draft takes its place without asking. The
+ * play test adds a source, checks the tab, drafts, and checks the list.
+ */
+export const DraftedOverABlankSource: Story = {
+  args: {
+    value: { pt: ["Caldwell, Helen. Introdução, 1953."], en: [] },
+  },
+  beforeEach: installFakeTranslator,
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(
+      panel(canvas, "English").getByRole("button", { name: "Add source" }),
+    );
+    await expect(tab(canvas, "English")).toHaveAccessibleDescription("empty");
+
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: "Draft the sources from Portuguese",
+      }),
+    );
+    await waitFor(() =>
+      expect(args.onChange).toHaveBeenLastCalledWith("en", [
+        "[en] Caldwell, Helen. Introdução, 1953.",
+      ]),
+    );
+    await expect(screen.queryByRole("dialog")).toBeNull();
+  },
+};
+
+/**
  * A draft into a tab that already lists sources asks before it replaces them.
  * The play test cancels and checks that nothing changed, then confirms and
  * checks the draft.

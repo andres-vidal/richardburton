@@ -9,7 +9,11 @@ import {
   usePublicationSources,
   useUnsourcedPublicationCount,
 } from "modules/publication/hooks";
-import { LANGUAGES, type PublicationId } from "modules/publication/model";
+import {
+  hasSources,
+  LANGUAGES,
+  type PublicationId,
+} from "modules/publication/model";
 import type { PublicationIndex } from "modules/publication/store";
 import {
   PublicationStoreProvider,
@@ -80,7 +84,7 @@ export const SourcesQueue: FC<{
  * its record, its place in the queue, and the sources editor. The save button
  * reads Save on the last publication, which has no next one, and Save & next
  * otherwise. It is disabled while the publication has no sources in either
- * language or a save runs, since Skip is the way past a publication without
+ * language, or only blank ones, or while a save runs, since Skip is the way past a publication without
  * sources.
  */
 export const BackfillStep: FC<{
@@ -143,9 +147,9 @@ export const BackfillStep: FC<{
           width="fit"
           size="medium"
           loading={saving}
-          disabled={LANGUAGES.every(
-            (language) => sources[language].length === 0,
-          )}
+          disabled={
+            !LANGUAGES.some((language) => hasSources(sources[language]))
+          }
           onClick={onSave}
         />
       </div>

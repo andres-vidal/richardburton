@@ -42,7 +42,8 @@ save, so an empty row never blocks a submit.
 Each language's list is shown in a panel of its own (see
 [language tabs](?path=/docs/components-language-tabs--docs)). Where there is
 little room, each panel has a tab, the tab of the reader's language is
-selected at first, and a tab whose list has no sources says it is empty. The
+selected at first, and a tab whose list has no sources, or only blank ones,
+says it is empty. The
 two lists are independent: a source in one list has no counterpart in the
 other, and adding, removing, moving or editing a source in one leaves the
 other as it is.
@@ -68,6 +69,9 @@ titles after a draft.
 
 <Description of={SourcesEditorStories.DraftedFromPortuguese} />
 <Canvas of={SourcesEditorStories.DraftedFromPortuguese} />
+
+<Description of={SourcesEditorStories.DraftedOverABlankSource} />
+<Canvas of={SourcesEditorStories.DraftedOverABlankSource} />
 
 <Description of={SourcesEditorStories.ReplacingSources} />
 <Canvas of={SourcesEditorStories.ReplacingSources} />

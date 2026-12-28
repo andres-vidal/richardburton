@@ -328,6 +328,12 @@ describe("shownSources", () => {
       sources: ["Gledson, John. Realismo enganoso."],
     });
     expect(shownSources({ pt: [], en: [] }, "pt")).toBeNull();
+    // A source that was added and not typed into is not shown instead of the
+    // other language's.
+    expect(shownSources({ ...portuguese, en: [" "] }, "en")).toEqual(
+      shownSources(portuguese, "en"),
+    );
+    expect(shownSources({ pt: [""], en: [""] }, "pt")).toBeNull();
   });
 });
 

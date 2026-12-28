@@ -3,6 +3,7 @@
 import { useLanguage } from "modules/publication/hooks";
 import {
   byLanguage,
+  hasSources,
   otherLanguage,
   type Language,
 } from "modules/publication/model";
@@ -121,7 +122,7 @@ const SourceList: FC<{
  * the two lists side by side where there is enough. The two lists are
  * independent: adding, editing, removing or moving a source in one leaves the
  * other as it is. The tab of the reader's language is selected at first, and
- * a tab whose list has no sources says it is empty. The inputs of the two
+ * a tab whose list has no sources, or only blank ones, says it is empty. The inputs of the two
  * lists have the same names, so each is told apart by its panel.
  *
  * `value` holds the list of each language. An edit passes the language and its
@@ -130,7 +131,7 @@ const SourceList: FC<{
  * At the top of each panel, a `DraftButton` drafts that panel's list from the
  * other language's list: each source of that list that is not blank,
  * translated, in the same order. It asks before it replaces sources the panel
- * already has. After a draft, the panel says to check the titles in the
+ * already has, unless they are all blank. After a draft, the panel says to check the titles in the
  * drafted sources.
  *
  * `errors` holds what is wrong with the list of each language. Each error is
@@ -164,7 +165,7 @@ const SourcesEditor: FC<{
         selected={selected}
         onSelect={setSelected}
         errors={errors}
-        empty={byLanguage((language) => value[language].length === 0)}
+        empty={byLanguage((language) => !hasSources(value[language]))}
         actions={(language) => {
           const from = otherLanguage(language);
 
@@ -175,12 +176,12 @@ const SourcesEditor: FC<{
               to={language}
               texts={value[from].filter((source) => source.trim() !== "")}
               replacing={
-                value[language].length === 0
-                  ? undefined
-                  : {
+                hasSources(value[language])
+                  ? {
                       title: t("replaceSourcesTitle", { language }),
                       message: t("replaceSourcesMessage"),
                     }
+                  : undefined
               }
               onDrafted={(sources) => {
                 onChange(language, sources);

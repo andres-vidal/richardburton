@@ -753,18 +753,26 @@ function marking(locale: string, country: CountryNaming): Marking {
 }
 
 /**
+ * Returns whether `sources` has any source that is not blank. A source is
+ * blank from the moment it is added to a list until it is typed into, and a
+ * save drops it, so a list of blank sources counts as having none.
+ */
+function hasSources(sources: string[]): boolean {
+  return sources.some((source) => source.trim() !== "");
+}
+
+/**
  * The sources a reader of `language` is shown, given the list in each
  * language: the list in that language when it has any source, the list in the
- * other language otherwise, or null when both are empty. The list comes with
- * the language it is written in.
+ * other language otherwise, or null when neither has one (see `hasSources`).
+ * The list comes with the language it is written in.
  */
 function shownSources(
   sources: Record<Language, string[]>,
   language: Language,
 ): { language: Language; sources: string[] } | null {
-  const shown = preferredLanguage(
-    language,
-    (candidate) => sources[candidate].length > 0,
+  const shown = preferredLanguage(language, (candidate) =>
+    hasSources(sources[candidate]),
   );
 
   return shown ? { language: shown, sources: sources[shown] } : null;
@@ -861,6 +869,7 @@ export {
   errorCode,
   empty,
   fromStored,
+  hasSources,
   HISTORY_ACTIONS,
   idFromText,
   LANGUAGES,

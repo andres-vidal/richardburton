@@ -238,7 +238,7 @@ export const LastStep: Story = {
 
 /**
  * The detail pane: identifying context and progress. "Save & next" is disabled
- * until a source is added (Skip moves past a publication you can't source).
+ * until a source is written (Skip moves past a publication you can't source).
  */
 export const Step: Story = {
   render: (args) => (
@@ -263,6 +263,7 @@ export const Step: Story = {
     await userEvent.click(
       english(canvas).getByRole("button", { name: "Add source" }),
     );
+    await expect(save).toBeDisabled();
     await userEvent.type(
       english(canvas).getByLabelText("Source 1"),
       "Caldwell, Helen. Introduction to Dom Casmurro.",
