@@ -5,7 +5,11 @@ import { FC, useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { item, link, paragraph } from "test/rich-text-fixtures";
 import { editorOf } from "test/slate";
-import { installFakeTranslator } from "test/translator";
+import {
+  installFakeTranslator,
+  installWaitingTranslator,
+  releaseTranslator,
+} from "test/translator";
 
 import NotesEditor from "./NotesEditor";
 
@@ -229,6 +233,83 @@ export const ReplacingNotes: Story = {
     await waitFor(() =>
       expect(args.onChange).toHaveBeenCalledWith("en", [
         paragraph("[en] Um clássico."),
+      ]),
+    );
+  },
+};
+
+/**
+ * Keeps the notes in state, with a button that writes notes in English and
+ * leaves the first block of the Portuguese ones out, as edits made while a
+ * draft runs do.
+ */
+const EditedMeanwhile: FC<{
+  value: Notes;
+  onChange: (language: Language, value: RichTextValue | null) => void;
+}> = ({ value: initial, onChange }) => {
+  const [value, setValue] = useState(initial);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        onClick={() =>
+          setValue(({ pt }) => ({
+            pt: pt!.slice(1),
+            en: [paragraph("Typed by hand.")],
+          }))
+        }
+      >
+        Edit both
+      </button>
+      <NotesEditor value={value} onChange={onChange} />
+    </div>
+  );
+};
+
+/**
+ * A draft has the blocks the other language had when the draft was asked for.
+ * The play test drafts, removes a block of the Portuguese notes and writes
+ * English ones before the translations are ready, agrees to replace them, and
+ * checks that the draft holds every block that was translated, each with its
+ * own type.
+ */
+export const SourceEditedMeanwhile: Story = {
+  args: {
+    value: {
+      pt: [
+        paragraph("Um clássico."),
+        item("bulleted", 0, "Reeditado em 1922"),
+        paragraph("Esgotado."),
+      ],
+      en: null,
+    },
+  },
+  render: (args) => (
+    <EditedMeanwhile value={args.value} onChange={args.onChange} />
+  ),
+  beforeEach: installWaitingTranslator,
+  play: async ({ args }) => {
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Draft the notes from Portuguese",
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Edit both" }));
+    releaseTranslator();
+
+    await userEvent.click(
+      within(
+        await screen.findByRole("dialog", {
+          name: "Replace the notes in English?",
+        }),
+      ).getByRole("button", { name: "Replace" }),
+    );
+    await waitFor(() =>
+      expect(args.onChange).toHaveBeenCalledWith("en", [
+        paragraph("[en] Um clássico."),
+        item("bulleted", 0, "[en] Reeditado em 1922"),
+        paragraph("[en] Esgotado."),
       ]),
     );
   },

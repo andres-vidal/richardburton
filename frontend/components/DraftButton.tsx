@@ -30,6 +30,9 @@ import { useModal } from "./Modal";
  * ready, the same question is asked then. Replace passes the translations to
  * `onDrafted`, and Cancel discards them.
  *
+ * The translations always go to the `onDrafted` that was given when the press
+ * was made, so it can rely on the `texts` it was given with.
+ *
  * A draft that is still running when the button unmounts is discarded.
  *
  * While the browser downloads the translation model, the button shows how
@@ -55,8 +58,11 @@ const DraftButton: FC<{
   const [loaded, setLoaded] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   // The translations that are ready but wait for the question to be answered,
-  // or null when none wait.
-  const [held, setHeld] = useState<string[] | null>(null);
+  // with the `onDrafted` of the press that made them, or null when none wait.
+  const [held, setHeld] = useState<{
+    translations: string[];
+    onDrafted: (translations: string[]) => void;
+  } | null>(null);
   // Whether the last render had `replacing`, for a draft that finishes after
   // the render it started in.
   const replaces = useRef(Boolean(replacing));
@@ -104,7 +110,7 @@ const DraftButton: FC<{
       if (!mounted.current) return;
 
       if (replaces.current && !asked) {
-        setHeld(translations);
+        setHeld({ translations, onDrafted });
         confirmation.open();
       } else {
         onDrafted(translations);
@@ -119,7 +125,7 @@ const DraftButton: FC<{
   // Passes on the held translations, which the person agreed to.
   function replace() {
     confirmation.close();
-    if (held) onDrafted(held);
+    held?.onDrafted(held.translations);
     setHeld(null);
   }
 
