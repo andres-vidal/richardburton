@@ -21,6 +21,12 @@ defmodule RichardBurtonWeb.PublicationController do
   says. A write that would give a publication the composite key of another is a
   409 whose body holds `error: "conflict"` and, when the response names it,
   `publication`, the other publication.
+
+  A body that gives a publication's fields to a write or to `validate/2` names
+  the language of its notes and sources. One with a `notes` or `sources` key,
+  which names no language, is a 400 with `error: "fields_without_language"`,
+  and nothing is written or validated. For a list of publications, one such
+  entry is enough.
   """
 
   use RichardBurtonWeb, :controller
@@ -31,6 +37,14 @@ defmodule RichardBurtonWeb.PublicationController do
 
   # The keys of the notes in each language in a history snapshot.
   @notes_keys Language.keys(:notes)
+
+  # The keys of notes and sources that do not say which language they are in.
+  @keys_without_language ["notes", "sources"]
+
+  plug(
+    :require_language
+    when action in [:create_all, :update, :merge, :restore, :validate]
+  )
 
   @doc """
   Lists the publications in the index.
@@ -397,6 +411,24 @@ defmodule RichardBurtonWeb.PublicationController do
       error -> error
     end
   end
+
+  # Refuses a request whose body, or an entry of the list it holds, has one of
+  # `@keys_without_language`. Such a key matches no field, so its text would be
+  # ignored while the rest of the body was accepted.
+  defp require_language(conn, _opts) do
+    entries = List.wrap(conn.body_params["_json"] || conn.body_params)
+
+    if Enum.any?(entries, &without_language?/1) do
+      RichardBurtonWeb.Refusal.refuse(conn, :bad_request, :fields_without_language)
+    else
+      conn
+    end
+  end
+
+  defp without_language?(entry) when is_map(entry),
+    do: Enum.any?(@keys_without_language, &Map.has_key?(entry, &1))
+
+  defp without_language?(_entry), do: false
 
   # Responds with a 409 whose body holds `error: "conflict"` and `publication`,
   # the publication a write collides with, flattened.

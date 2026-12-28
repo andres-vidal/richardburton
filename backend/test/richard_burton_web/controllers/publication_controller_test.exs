@@ -1755,6 +1755,85 @@ defmodule RichardBurtonWeb.PublicationControllerTest do
     end
   end
 
+  describe "a body whose notes or sources name no language" do
+    setup do
+      [
+        stored: publication_fixture(@iracema),
+        other: publication_fixture(%{@iracema | countries: ["US"], publishers: ["Noonday Press"]})
+      ]
+    end
+
+    # Asserts that `response` is the refusal of a field without a language.
+    defp assert_language_required(response) do
+      assert %{"error" => "fields_without_language"} == json_response(response, 400)
+    end
+
+    test "is refused by an update, which leaves the publication as it was", meta do
+      for field <- ["notes", "sources"] do
+        attrs = Map.merge(@iracema, %{:title => "Changed", field => ["A text"]})
+
+        meta.conn
+        |> put(publication_path(meta.conn, :update, meta.stored.id), attrs)
+        |> assert_language_required()
+      end
+
+      assert Repo.reload(meta.stored).title == @iracema.title
+    end
+
+    test "is refused by a bulk insert, which inserts none of the entries", meta do
+      entries = [
+        %{@iracema | title: "Without sources"},
+        Map.put(%{@iracema | title: "With sources"}, "sources", ["Uma fonte"])
+      ]
+
+      meta.conn
+      |> put_req_header("content-type", "application/json")
+      |> post(publication_path(meta.conn, :create_all), Jason.encode!(entries))
+      |> assert_language_required()
+
+      assert Repo.aggregate(Publication, :count) == 2
+    end
+
+    test "is refused by a merge, which merges nothing", meta do
+      meta.conn
+      |> post(publication_path(meta.conn, :merge, meta.stored.id), %{
+        "losers" => [meta.other.id],
+        "notes" => nil
+      })
+      |> assert_language_required()
+
+      assert is_nil(Repo.reload(meta.other).deleted_at)
+    end
+
+    test "is refused by a restore, which restores nothing", meta do
+      meta.conn
+      |> delete(publication_path(meta.conn, :delete, meta.stored.id))
+      |> response(204)
+
+      meta.conn
+      |> post(
+        publication_path(meta.conn, :restore, meta.stored.id),
+        Map.put(@iracema, "sources", ["Uma fonte"])
+      )
+      |> assert_language_required()
+
+      refute is_nil(Repo.reload(meta.stored).deleted_at)
+    end
+
+    test "is refused by a validation, of a list or of an edit", meta do
+      entry = Map.put(@iracema, "sources", ["Uma fonte"])
+
+      meta.conn
+      |> put_req_header("content-type", "application/json")
+      |> post(publication_path(meta.conn, :validate), Jason.encode!([entry]))
+      |> assert_language_required()
+
+      meta.conn
+      |> post("/api/publications/#{meta.stored.id}/validate", entry)
+      |> assert_language_required()
+    end
+  end
+
   describe "notes" do
     @notes [
       paragraph([run("First", %{"bold" => true}), run(" edition, in English.")]),
