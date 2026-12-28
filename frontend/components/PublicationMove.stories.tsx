@@ -70,14 +70,20 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+// Opens the dialog with the Move button and returns it once its overlay has
+// focus. `Modal` focuses the overlay a frame after the dialog appears, so text
+// typed before that would lose the focus and not reach its field.
 async function openDialog(canvasElement: HTMLElement) {
   await userEvent.click(
     within(canvasElement).getByRole("button", { name: "Move 2" }),
   );
 
-  return screen.findByRole("dialog", {
+  const dialog = await screen.findByRole("dialog", {
     name: "Move 2 rows to another document",
   });
+  await waitFor(() => expect(dialog.parentElement).toHaveFocus());
+
+  return dialog;
 }
 
 /**
