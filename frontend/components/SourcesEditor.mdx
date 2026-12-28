@@ -23,7 +23,8 @@ remove, reorder — passes its language and that language's **new list** to
 `onChange`. The component keeps no sources of its own; the parent owns the
 lists (in the app, the publication's row in the store).
 
-Reordering is a plain swap driven by the ↑/↓ controls (bounded at the ends,
+The input of a source added with the button takes the focus, so it can be typed
+into at once. Reordering is a plain swap driven by the ↑/↓ controls (bounded at the ends,
 no drag). Blank sources are allowed while editing and dropped server-side on
 save, so an empty row never blocks a submit.
 

@@ -8,7 +8,7 @@ import {
   type Language,
 } from "modules/publication/model";
 import { useTranslations } from "next-intl";
-import { FC, useState } from "react";
+import { FC, useEffect, useRef, useState } from "react";
 import Button from "./Button";
 import DraftButton from "./DraftButton";
 import LanguageTabs from "./LanguageTabs";
@@ -38,6 +38,7 @@ const RowButton: FC<{
  * moving an entry passes a new list to `onChange`. Moving an entry swaps it
  * with its neighbour. An entry has no identity of its own, so each row is
  * keyed by its position, and moving an entry swaps the contents of two rows.
+ * The input of an entry added with the button takes the focus.
  */
 const SourceList: FC<{
   language: Language;
@@ -51,7 +52,21 @@ const SourceList: FC<{
   const removeAt = (index: number) =>
     onChange(value.filter((_, i) => i !== index));
 
-  const add = () => onChange([...value, ""]);
+  const last = useRef<HTMLInputElement>(null);
+  // Whether the button added an entry whose input has not taken the focus yet.
+  const adding = useRef(false);
+
+  const add = () => {
+    adding.current = true;
+    onChange([...value, ""]);
+  };
+
+  useEffect(() => {
+    if (adding.current) {
+      adding.current = false;
+      last.current?.focus();
+    }
+  }, [value.length]);
 
   const move = (index: number, delta: number) => {
     const target = index + delta;
@@ -71,6 +86,7 @@ const SourceList: FC<{
               <TextInput
                 bordered
                 fill
+                inputRef={index === value.length - 1 ? last : undefined}
                 lang={language}
                 value={content}
                 onChange={(next) => setAt(index, next)}

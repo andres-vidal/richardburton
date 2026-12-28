@@ -72,6 +72,7 @@ const tab = (canvas: ReturnType<typeof within>, name: string) =>
 
 /**
  * Fully interactive: add a row, type into it, reorder it, then remove it. The
+ * added row takes the focus, so the text goes in without a click. The
  * list updates live, mirroring the edit form. It starts with one source in
  * English so the populated shape is visible before touching anything. The
  * English tab is selected, the reader's language.
@@ -92,7 +93,8 @@ export const Default: Story = {
     // Add a second source and type into it. The new row reflects the input.
     await userEvent.click(english.getByRole("button", { name: "Add source" }));
     const second = english.getByLabelText("Source 2");
-    await userEvent.type(second, "https://archive.org/details/domcasmurro");
+    await expect(second).toHaveFocus();
+    await userEvent.keyboard("https://archive.org/details/domcasmurro");
     await expect(second).toHaveValue("https://archive.org/details/domcasmurro");
 
     // Reorder: move the new row up; it becomes Source 1.
