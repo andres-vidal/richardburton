@@ -74,3 +74,34 @@ export function installFakeTranslator(): () => void {
     delete (self as { Translator?: unknown }).Translator;
   };
 }
+
+// Lets the translator that `installWaitingTranslator` holds back go on.
+let release = () => {};
+
+/**
+ * Installs the fake of `installFakeTranslator`, except that no translator is
+ * created until `releaseTranslator` is called, so a story can act while a
+ * draft is running. Returns a function that removes the fake.
+ */
+export function installWaitingTranslator(): () => void {
+  const uninstall = installFakeTranslator();
+  const { Translator } = self as unknown as {
+    Translator: { create: (options: unknown) => Promise<unknown> };
+  };
+  const create = Translator.create;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  Translator.create = async (options) => {
+    await released;
+    return create(options);
+  };
+
+  return uninstall;
+}
+
+/** Lets the translators of `installWaitingTranslator` be created. */
+export function releaseTranslator(): void {
+  release();
+}

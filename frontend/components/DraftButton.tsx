@@ -30,6 +30,8 @@ import { useModal } from "./Modal";
  * ready, the same question is asked then. Replace passes the translations to
  * `onDrafted`, and Cancel discards them.
  *
+ * A draft that is still running when the button unmounts is discarded.
+ *
  * While the browser downloads the translation model, the button shows how
  * much of it has arrived, and while it translates, that it is drafting. When
  * the draft fails, a message under the button says so, and `onDrafted` is not
@@ -63,6 +65,17 @@ const DraftButton: FC<{
     replaces.current = Boolean(replacing);
   });
 
+  // Whether the button is mounted, for a draft that finishes after it is not.
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     let current = true;
 
@@ -78,7 +91,7 @@ const DraftButton: FC<{
   // Translates `texts` and passes the translations on. `asked` says whether
   // the person already agreed to replace the text written. Without it, the
   // translations are held and the question is asked when text was written
-  // while the draft ran.
+  // while the draft ran. Nothing is passed on once the button has unmounted.
   async function draft(asked: boolean) {
     confirmation.close();
     setFailed(false);
@@ -87,6 +100,8 @@ const DraftButton: FC<{
 
     try {
       const translations = await translateAll(texts, from, to, setLoaded);
+
+      if (!mounted.current) return;
 
       if (replaces.current && !asked) {
         setHeld(translations);

@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { ComponentProps, FC, useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
-import { installFakeTranslator } from "test/translator";
+import {
+  installFakeTranslator,
+  installWaitingTranslator,
+  releaseTranslator,
+} from "test/translator";
 
 import DraftButton from "./DraftButton";
 
@@ -152,9 +156,6 @@ const WithATarget: FC<ComponentProps<typeof DraftButton>> = (args) => {
   );
 };
 
-// Lets the fake translator of `WrittenMeanwhile` finish creating a translator.
-let finishDownload = () => {};
-
 /**
  * Text written in the tab while the draft was being made is not replaced
  * without asking. The play test presses the button while the tab is empty,
@@ -164,25 +165,7 @@ let finishDownload = () => {};
  */
 export const WrittenMeanwhile: Story = {
   render: (args) => <WithATarget {...args} />,
-  beforeEach: () => {
-    const uninstall = installFakeTranslator();
-    const translator = (
-      self as unknown as {
-        Translator: { create: (options: unknown) => Promise<unknown> };
-      }
-    ).Translator;
-    const create = translator.create;
-    const downloaded = new Promise<void>((resolve) => {
-      finishDownload = resolve;
-    });
-
-    translator.create = async (options) => {
-      await downloaded;
-      return create(options);
-    };
-
-    return uninstall;
-  },
+  beforeEach: installWaitingTranslator,
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     const target = canvas.getByRole("textbox", { name: "Notes in English" });
@@ -193,7 +176,7 @@ export const WrittenMeanwhile: Story = {
       }),
     );
     await userEvent.type(target, "Typed by hand.");
-    finishDownload();
+    releaseTranslator();
 
     await userEvent.click(
       within(
@@ -279,5 +262,47 @@ export const WithoutTheTranslatorApi: Story = {
         "This browser cannot draft a translation. Chrome and Edge on a computer can, at no cost.",
       ),
     ).toBeVisible();
+  },
+};
+
+/** The button, and a button that closes it, as a dialog closes on Cancel. */
+const UntilClosed: FC<ComponentProps<typeof DraftButton>> = (args) => {
+  const [open, setOpen] = useState(true);
+
+  return open ? (
+    <div className="flex gap-3 items-center">
+      <button type="button" onClick={() => setOpen(false)}>
+        Close
+      </button>
+      <DraftButton {...args} />
+    </div>
+  ) : (
+    <p>Closed</p>
+  );
+};
+
+/**
+ * A draft whose button is closed before the translations are ready is
+ * discarded. The play test presses the button, closes it, lets the translator
+ * finish, and checks that `onDrafted` is not called.
+ */
+export const ClosedMeanwhile: Story = {
+  render: (args) => <UntilClosed {...args} />,
+  beforeEach: installWaitingTranslator,
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: "Draft the notes from Portuguese",
+      }),
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Close" }));
+    releaseTranslator();
+
+    // The fake reports the download in two steps of 100 ms each.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await expect(canvas.getByText("Closed")).toBeVisible();
+    await expect(args.onDrafted).not.toHaveBeenCalled();
   },
 };
