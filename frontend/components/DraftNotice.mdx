@@ -1,0 +1,28 @@
+import { Canvas, Description, Meta } from "@storybook/addon-docs/blocks";
+
+import * as DraftNoticeStories from "./DraftNotice.stories";
+
+<Meta of={DraftNoticeStories} />
+
+# Draft notice
+
+A line under a text that was drafted by machine translation. It says what to
+check before saving, and has a button that undoes the draft.
+
+<Description of={DraftNoticeStories.Default} />
+<Canvas of={DraftNoticeStories.Default} />
+
+## Props
+
+- `message` — what to check in the draft. It is announced as a status.
+- `onUndo` — called by the Undo draft button. Without it, there is no button.
+
+<Description of={DraftNoticeStories.Edited} />
+<Canvas of={DraftNoticeStories.Edited} />
+
+## Undoing a draft
+
+The module also exports `useDrafts`, a hook that remembers the draft last made
+in each language of a text and what it replaced. Its `undoOf` returns the
+function to pass as `onUndo`. Once the drafted text is edited, `undoOf` returns
+undefined, because undoing the draft would lose the edit.

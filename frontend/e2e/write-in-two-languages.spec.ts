@@ -528,7 +528,7 @@ test("merging records whose notes and sources are in different languages joins e
   ]);
 });
 
-test("drafting over notes that a tab already holds asks first, and cancelling keeps them", async ({
+test("drafting over notes that a tab already holds asks first, cancelling keeps them, and the draft can be undone", async ({
   page,
 }) => {
   await seedCorpus(page);
@@ -561,7 +561,22 @@ test("drafting over notes that a tab already holds asks first, and cancelling ke
     "Isabel Burton's own translation.",
   ]);
 
-  // Confirming replaces them with the draft, which is saved.
+  // Confirming replaces them with the draft, which asks to be checked.
+  // Undoing it brings the notes back.
+  await draft.click();
+  await question.getByRole("button", { name: "Replace" }).click();
+  await expect(english.locator("p")).toHaveText([
+    "[en] A tradução de Isabel Burton.",
+  ]);
+  await expect(
+    dialog.getByText(/Check this draft before saving/),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Undo draft" }).click();
+  await expect(english.locator("p")).toHaveText([
+    "Isabel Burton's own translation.",
+  ]);
+
+  // Drafted again, and left as it is, the draft is what is saved.
   await draft.click();
   await question.getByRole("button", { name: "Replace" }).click();
   await expect(english.locator("p")).toHaveText([

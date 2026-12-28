@@ -4,7 +4,7 @@ import type { RichTextValue } from "modules/rich-text";
 import { FC, useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { item, link, paragraph } from "test/rich-text-fixtures";
-import { editorOf } from "test/slate";
+import { editorOf, focusEditor } from "test/slate";
 import {
   installFakeTranslator,
   installWaitingTranslator,
@@ -235,6 +235,63 @@ export const ReplacingNotes: Story = {
         paragraph("[en] Um clássico."),
       ]),
     );
+  },
+};
+
+/** Keeps the notes in state, and passes each change on to `onChange`. */
+const Kept: FC<{
+  value: Notes;
+  onChange: (language: Language, value: RichTextValue | null) => void;
+}> = ({ value: initial, onChange }) => {
+  const [value, setValue] = useState(initial);
+
+  return (
+    <NotesEditor
+      value={value}
+      onChange={(language, next) => {
+        setValue((before) => ({ ...before, [language]: next }));
+        onChange(language, next);
+      }}
+    />
+  );
+};
+
+/**
+ * A draft asks to be checked, and can be undone until it is edited. The play
+ * test drafts into an empty tab, undoes the draft, and checks that the tab is
+ * empty again. It then drafts again and types, after which there is nothing to
+ * undo.
+ */
+export const UndoingADraft: Story = {
+  args: { value: { pt: [paragraph("Um clássico.")], en: null } },
+  render: (args) => <Kept value={args.value} onChange={args.onChange} />,
+  beforeEach: installFakeTranslator,
+  play: async ({ args }) => {
+    const draft = async () =>
+      userEvent.click(
+        await screen.findByRole("button", {
+          name: "Draft the notes from Portuguese",
+        }),
+      );
+
+    await draft();
+    await expect(await screen.findByRole("status")).toHaveTextContent(
+      /Check this draft before saving/,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Undo draft" }));
+    await expect(args.onChange).toHaveBeenLastCalledWith("en", null);
+    await expect(screen.queryByRole("status")).toBeNull();
+
+    await draft();
+    await screen.findByRole("button", { name: "Undo draft" });
+    await focusEditor(
+      await screen.findByRole("textbox", { name: "Notes in English" }),
+    );
+    await userEvent.keyboard("Revised. ");
+    await expect(
+      screen.queryByRole("button", { name: "Undo draft" }),
+    ).toBeNull();
+    await expect(screen.getByRole("status")).toBeVisible();
   },
 };
 

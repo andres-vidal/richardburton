@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl";
 import { FC, useEffect, useRef, useState } from "react";
 import Button from "./Button";
 import DraftButton from "./DraftButton";
+import DraftNotice, { useDrafts } from "./DraftNotice";
 import LanguageTabs from "./LanguageTabs";
 import TextInput from "./TextInput";
 
@@ -147,8 +148,8 @@ const SourceList: FC<{
  * At the top of each panel, a `DraftButton` drafts that panel's list from the
  * other language's list: each source of that list that is not blank,
  * translated, in the same order. It asks before it replaces sources the panel
- * already has, unless they are all blank. After a draft, the panel says to check the titles in the
- * drafted sources.
+ * already has, unless they are all blank. After a draft, a `DraftNotice` says to check the titles in
+ * the drafted sources, and undoes the draft until the list is edited.
  *
  * `errors` holds what is wrong with the list of each language. Each error is
  * shown under its tab's list, and a tab whose list has an error is shown in
@@ -163,11 +164,7 @@ const SourcesEditor: FC<{
   const draft = useTranslations("draft");
   const attribute = useTranslations("attributes");
   const [selected, setSelected] = useState(useLanguage());
-  // Whether a draft filled the list in each language, whose panel then asks
-  // to check the titles.
-  const [drafted, setDrafted] = useState<Partial<Record<Language, boolean>>>(
-    {},
-  );
+  const drafts = useDrafts({ value, restore: onChange });
 
   return (
     <section className="flex flex-col gap-2">
@@ -200,8 +197,8 @@ const SourcesEditor: FC<{
                   : undefined
               }
               onDrafted={(sources) => {
+                drafts.record(language, sources);
                 onChange(language, sources);
-                setDrafted((before) => ({ ...before, [language]: true }));
               }}
             />
           );
@@ -214,10 +211,11 @@ const SourcesEditor: FC<{
               value={value[language]}
               onChange={(next) => onChange(language, next)}
             />
-            {drafted[language] && (
-              <p role="status" className="text-xs text-amber-700">
-                {draft("checkTitles")}
-              </p>
+            {drafts.isDrafted(language) && (
+              <DraftNotice
+                message={draft("checkTitles")}
+                onUndo={drafts.undoOf(language)}
+              />
             )}
             {errors[language] && (
               <p className="text-xs text-red-600">{errors[language]}</p>

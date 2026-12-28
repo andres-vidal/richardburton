@@ -796,6 +796,8 @@
     "downloading": "Baixando o modelo de tradução… {loaded, number, percent}",
     "drafting": "Traduzindo…",
     "failed": "Não foi possível fazer o rascunho. Tente de novo.",
+    "checkNotes": "Confira este rascunho antes de salvar. É uma tradução automática, e não mantém negrito, itálico nem o texto dos links.",
+    "undo": "Desfazer rascunho",
     "checkTitles": "Confira os títulos nas fontes rascunhadas. Uma tradução automática pode tê-los traduzido, e um título deve ficar como foi escrito.",
     "replace": "Substituir"
   }

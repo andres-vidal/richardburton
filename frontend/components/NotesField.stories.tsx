@@ -417,3 +417,40 @@ export const TypedWhileDrafting: Story = {
     ]);
   },
 };
+
+/**
+ * Undoing a draft puts back the notes it replaced, with their formatting. The
+ * play test types in the English notes, replaces them with a draft before the
+ * typing has paused, and undoes the draft. The row and the text area then hold
+ * what was typed, before the text that was there.
+ */
+export const UndoingAReplacement: Story = {
+  beforeEach: seedWithTranslator({
+    pt: [paragraph("Um clássico.")],
+    en: [paragraph({ text: "Classic", bold: true })],
+  }),
+  play: async () => {
+    const box = await notesBox();
+    const typed = [paragraph({ text: "Twice Classic", bold: true })];
+
+    await focusEditor(box);
+    await userEvent.keyboard("Twice ");
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Draft the notes from Portuguese",
+      }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Replace",
+      }),
+    );
+    await waitFor(() =>
+      expect(editorOf(box).children).toEqual([paragraph("[en] Um clássico.")]),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo draft" }));
+    await expect(store.get(publicationNotesFamily(1)).en).toEqual(typed);
+    await waitFor(() => expect(editorOf(box).children).toEqual(typed));
+  },
+};

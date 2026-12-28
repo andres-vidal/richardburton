@@ -35,7 +35,7 @@ it proposes.
   the typing before it writes an edit.
 - `settle` — for a caller that puts an edit in `value` some time after
   `onChange`. It is called with a language before a draft replaces its notes,
-  puts any waiting edit in `value`, and returns whether there are notes.
+  puts any waiting edit in `value`, and returns the notes in that language.
 - `errors` — the error of each language, shown under its text. A tab whose
   notes have an error is shown in red, so an error in the hidden tab is not
   missed.
@@ -70,6 +70,12 @@ A draft into a tab that already has notes asks before it replaces them.
 
 <Description of={NotesEditorStories.ReplacingNotes} />
 <Canvas of={NotesEditorStories.ReplacingNotes} />
+
+After a draft, a [draft notice](?path=/docs/components-draft-notice--docs)
+under the text asks to check it, and undoes it until the text is edited.
+
+<Description of={NotesEditorStories.UndoingADraft} />
+<Canvas of={NotesEditorStories.UndoingADraft} />
 
 <Description of={NotesEditorStories.SourceEditedMeanwhile} />
 <Canvas of={NotesEditorStories.SourceEditedMeanwhile} />

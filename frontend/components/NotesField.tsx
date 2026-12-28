@@ -13,7 +13,7 @@ import {
 } from "modules/publication/model";
 import { publicationNotesFamily, setNotes } from "modules/publication/store";
 import { usePublicationStore } from "modules/publication/workspace";
-import { isBlank, type RichTextValue } from "modules/rich-text";
+import type { RichTextValue } from "modules/rich-text";
 import { FC, useCallback, useLayoutEffect } from "react";
 import useDebounce from "utils/useDebounce";
 import NotesEditor from "./NotesEditor";
@@ -60,15 +60,14 @@ const NotesField: FC<{ id: PublicationId }> = ({ id }) => {
 
   useLayoutEffect(() => flush, [flush]);
 
-  // Makes the pending write of `language`, and returns whether the row then has
-  // notes in it.
-  function settle(language: Language): boolean {
+  // Makes the pending write of `language`, and returns the row's notes in it.
+  function settle(language: Language): RichTextValue | null {
     writes[language].flush();
 
-    return !isBlank(store.get(publicationNotesFamily(id))[language]);
+    return store.get(publicationNotesFamily(id))[language];
   }
 
-  function draft(language: Language, value: RichTextValue) {
+  function draft(language: Language, value: RichTextValue | null) {
     writes[language].cancel();
     setNotes(store, id, language, value);
   }

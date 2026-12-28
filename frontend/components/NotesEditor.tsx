@@ -15,6 +15,7 @@ import {
 import { useTranslations } from "next-intl";
 import { FC, useState } from "react";
 import DraftButton from "./DraftButton";
+import DraftNotice, { useDrafts } from "./DraftNotice";
 import LanguageTabs from "./LanguageTabs";
 import LazyRichTextArea from "./LazyRichTextArea";
 
@@ -38,19 +39,24 @@ import LazyRichTextArea from "./LazyRichTextArea";
  * `withBlockTexts`), and goes to `onDraft`, or to `onChange` when there is no
  * `onDraft`.
  *
+ * After a draft, a `DraftNotice` under the text asks to check it, and undoes
+ * it until the text is edited. The replaced notes then go to `onDraft` too.
+ *
  * A caller that puts an edit in `value` some time after `onChange` passes
  * `settle`. It is called with a language before a draft replaces its notes,
- * puts any waiting edit in `value`, and returns whether there are notes.
+ * puts any waiting edit in `value`, and returns the notes in that language.
  */
 const NotesEditor: FC<{
   value: Record<Language, RichTextValue | null>;
   onChange: (language: Language, value: RichTextValue | null) => void;
-  onDraft?: (language: Language, value: RichTextValue) => void;
-  settle?: (language: Language) => boolean;
+  onDraft?: (language: Language, value: RichTextValue | null) => void;
+  settle?: (language: Language) => RichTextValue | null;
   errors?: Partial<Record<Language, string>>;
   hint?: string;
 }> = ({ value, onChange, onDraft = onChange, settle, errors = {}, hint }) => {
   const t = useTranslations("notes");
+  const draft = useTranslations("draft");
+  const drafts = useDrafts({ value, read: settle, restore: onDraft });
   const [selected, setSelected] = useState(useLanguage());
 
   return (
@@ -77,23 +83,33 @@ const NotesEditor: FC<{
                     message: t("replaceMessage", { language }),
                   }
             }
-            settle={settle && (() => settle(language))}
-            onDrafted={(texts) =>
-              onDraft(language, withBlockTexts(value[source], texts))
-            }
+            settle={() => !isBlank(drafts.latest(language))}
+            onDrafted={(texts) => {
+              const drafted = withBlockTexts(value[source], texts);
+              drafts.record(language, drafted);
+              onDraft(language, drafted);
+            }}
           />
         );
       }}
     >
       {(language) => (
-        <LazyRichTextArea
-          label={t("field", { language })}
-          hint={hint ?? t("hint")}
-          placeholder={t("placeholder")}
-          value={value[language]}
-          error={errors[language]}
-          onChange={(next) => onChange(language, next)}
-        />
+        <>
+          <LazyRichTextArea
+            label={t("field", { language })}
+            hint={hint ?? t("hint")}
+            placeholder={t("placeholder")}
+            value={value[language]}
+            error={errors[language]}
+            onChange={(next) => onChange(language, next)}
+          />
+          {drafts.isDrafted(language) && (
+            <DraftNotice
+              message={draft("checkNotes")}
+              onUndo={drafts.undoOf(language)}
+            />
+          )}
+        </>
       )}
     </LanguageTabs>
   );

@@ -796,6 +796,8 @@
     "downloading": "Downloading the translation model… {loaded, number, percent}",
     "drafting": "Drafting…",
     "failed": "The draft could not be made. Try again.",
+    "checkNotes": "Check this draft before saving. It is a machine translation, and it does not keep bold, italics or the text of links.",
+    "undo": "Undo draft",
     "checkTitles": "Check the titles in the drafted sources. A machine translation may have translated them, and a title must stay as written.",
     "replace": "Replace"
   }

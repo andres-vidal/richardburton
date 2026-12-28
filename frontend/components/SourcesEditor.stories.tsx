@@ -331,6 +331,52 @@ export const DraftedFromPortuguese: Story = {
 };
 
 /**
+ * Undoing a draft puts back the sources it replaced. The play test replaces
+ * two sources with a draft, undoes it, and checks the list. It then drafts
+ * again and edits the draft, after which there is nothing to undo.
+ */
+export const UndoingADraft: Story = {
+  args: {
+    value: {
+      pt: ["Caldwell, Helen. Introdução, 1953."],
+      en: ["Caldwell. Introduction, as a curator wrote it.", "Index card."],
+    },
+  },
+  beforeEach: installFakeTranslator,
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const english = panel(canvas, "English");
+    const draft = async () => {
+      await userEvent.click(
+        await english.findByRole("button", {
+          name: "Draft the sources from Portuguese",
+        }),
+      );
+      await userEvent.click(
+        within(await screen.findByRole("dialog")).getByRole("button", {
+          name: "Replace",
+        }),
+      );
+      return english.findByRole("button", { name: "Undo draft" });
+    };
+
+    await userEvent.click(await draft());
+    await expect(args.onChange).toHaveBeenLastCalledWith("en", [
+      "Caldwell. Introduction, as a curator wrote it.",
+      "Index card.",
+    ]);
+    await expect(english.queryByRole("status")).toBeNull();
+
+    await draft();
+    await userEvent.type(english.getByLabelText("Source 1"), " Revised.");
+    await expect(
+      english.queryByRole("button", { name: "Undo draft" }),
+    ).toBeNull();
+    await expect(english.getByRole("status")).toBeVisible();
+  },
+};
+
+/**
  * A source that was added and not typed into does not count as written: its
  * tab still says it is empty, and a draft takes its place without asking. The
  * play test adds a source, checks the tab, drafts, and checks the list.
