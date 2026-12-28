@@ -28,7 +28,10 @@ import { useModal } from "./Modal";
  * A draft can take a while, and text can be written in the meantime. When a
  * press did not ask, and `replacing` is set by the time the translations are
  * ready, the same question is asked then. Replace passes the translations to
- * `onDrafted`, and Cancel discards them.
+ * `onDrafted`, and Cancel discards them. `settle` is for a caller that knows of
+ * written text later than it is typed. It is called when the translations are
+ * ready, makes the caller take in what was typed, and returns whether there is
+ * text to replace.
  *
  * The translations always go to the `onDrafted` that was given when the press
  * was made, so it can rely on the `texts` it was given with.
@@ -46,8 +49,9 @@ const DraftButton: FC<{
   to: Language;
   texts: string[];
   replacing?: { title: string; message: string };
+  settle?: () => boolean;
   onDrafted: (translations: string[]) => void;
-}> = ({ label, from, to, texts, replacing, onDrafted }) => {
+}> = ({ label, from, to, texts, replacing, settle, onDrafted }) => {
   const t = useTranslations("draft");
   const confirmation = useModal();
   // Whether the browser can translate the pair, or null until it has said.
@@ -109,7 +113,10 @@ const DraftButton: FC<{
 
       if (!mounted.current) return;
 
-      if (replaces.current && !asked) {
+      // `settle` runs first, since it must run even when `replaces` is set.
+      const written = settle?.() || replaces.current;
+
+      if (written && !asked) {
         setHeld({ translations, onDrafted });
         confirmation.open();
       } else {

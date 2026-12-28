@@ -17,7 +17,11 @@ import { FC, useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { item, paragraph } from "test/rich-text-fixtures";
 import { editorOf, focusEditor } from "test/slate";
-import { installFakeTranslator } from "test/translator";
+import {
+  installFakeTranslator,
+  installWaitingTranslator,
+  releaseTranslator,
+} from "test/translator";
 
 import Button from "./Button";
 import NotesField from "./NotesField";
@@ -68,13 +72,17 @@ const seed =
   };
 
 /**
- * Returns a story's `beforeEach` that runs `seed(notes)`, and installs the
- * fake Translator API (see `test/translator`) until the story ends.
+ * Returns a story's `beforeEach` that runs `seed(notes)`, and installs a fake
+ * Translator API with `install` (see `test/translator`) until the story ends.
  */
 const seedWithTranslator =
-  (notes: Partial<Record<Language, RichTextValue | null>>) => () => {
+  (
+    notes: Partial<Record<Language, RichTextValue | null>>,
+    install = installFakeTranslator,
+  ) =>
+  () => {
     const unseed = seed(notes)();
-    const uninstall = installFakeTranslator();
+    const uninstall = install();
 
     return () => {
       unseed();
@@ -370,5 +378,42 @@ export const DraftedFromTheOtherLanguage: Story = {
     await expect(
       within(await notesBox()).getByText("[en] Reeditado em 1922"),
     ).toBeVisible();
+  },
+};
+
+/**
+ * Notes typed while a draft runs are not replaced without asking, even when
+ * the typing has not paused yet. The play test drafts, types in the English
+ * notes with the translations held back until the last letter, checks that
+ * the draft asks, and cancels. The row then holds the typed notes.
+ */
+export const TypedWhileDrafting: Story = {
+  beforeEach: seedWithTranslator(
+    { pt: [paragraph("Um clássico.")] },
+    installWaitingTranslator,
+  ),
+  play: async () => {
+    const box = await notesBox();
+
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Draft the notes from Portuguese",
+      }),
+    );
+    await focusEditor(box);
+    await userEvent.keyboard("Typed by hand");
+    releaseTranslator();
+    await expect(written).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      within(
+        await screen.findByRole("dialog", {
+          name: "Replace the notes in English?",
+        }),
+      ).getByRole("button", { name: "Cancel" }),
+    );
+    await expect(store.get(publicationNotesFamily(1)).en).toEqual([
+      paragraph("Typed by hand"),
+    ]);
   },
 };

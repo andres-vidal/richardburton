@@ -33,6 +33,9 @@ it proposes.
 - `onDraft` — receives the language and a draft. Defaults to `onChange`. The
   notes field writes a draft to the row at once, where it waits for a pause in
   the typing before it writes an edit.
+- `settle` — for a caller that puts an edit in `value` some time after
+  `onChange`. It is called with a language before a draft replaces its notes,
+  puts any waiting edit in `value`, and returns whether there are notes.
 - `errors` — the error of each language, shown under its text. A tab whose
   notes have an error is shown in red, so an error in the hidden tab is not
   missed.

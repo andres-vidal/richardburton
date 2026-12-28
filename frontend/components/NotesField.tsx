@@ -11,9 +11,9 @@ import {
   type Language,
   type PublicationId,
 } from "modules/publication/model";
-import { setNotes } from "modules/publication/store";
+import { publicationNotesFamily, setNotes } from "modules/publication/store";
 import { usePublicationStore } from "modules/publication/workspace";
-import type { RichTextValue } from "modules/rich-text";
+import { isBlank, type RichTextValue } from "modules/rich-text";
 import { FC, useCallback, useLayoutEffect } from "react";
 import useDebounce from "utils/useDebounce";
 import NotesEditor from "./NotesEditor";
@@ -60,6 +60,14 @@ const NotesField: FC<{ id: PublicationId }> = ({ id }) => {
 
   useLayoutEffect(() => flush, [flush]);
 
+  // Makes the pending write of `language`, and returns whether the row then has
+  // notes in it.
+  function settle(language: Language): boolean {
+    writes[language].flush();
+
+    return !isBlank(store.get(publicationNotesFamily(id))[language]);
+  }
+
   function draft(language: Language, value: RichTextValue) {
     writes[language].cancel();
     setNotes(store, id, language, value);
@@ -75,6 +83,7 @@ const NotesField: FC<{ id: PublicationId }> = ({ id }) => {
         errors={errors}
         onChange={(language, value) => writes[language](id, value)}
         onDraft={draft}
+        settle={settle}
       />
     </div>
   );

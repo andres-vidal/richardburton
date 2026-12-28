@@ -37,14 +37,19 @@ import LazyRichTextArea from "./LazyRichTextArea";
  * the other language's notes, each with its text translated (see
  * `withBlockTexts`), and goes to `onDraft`, or to `onChange` when there is no
  * `onDraft`.
+ *
+ * A caller that puts an edit in `value` some time after `onChange` passes
+ * `settle`. It is called with a language before a draft replaces its notes,
+ * puts any waiting edit in `value`, and returns whether there are notes.
  */
 const NotesEditor: FC<{
   value: Record<Language, RichTextValue | null>;
   onChange: (language: Language, value: RichTextValue | null) => void;
   onDraft?: (language: Language, value: RichTextValue) => void;
+  settle?: (language: Language) => boolean;
   errors?: Partial<Record<Language, string>>;
   hint?: string;
-}> = ({ value, onChange, onDraft = onChange, errors = {}, hint }) => {
+}> = ({ value, onChange, onDraft = onChange, settle, errors = {}, hint }) => {
   const t = useTranslations("notes");
   const [selected, setSelected] = useState(useLanguage());
 
@@ -72,6 +77,7 @@ const NotesEditor: FC<{
                     message: t("replaceMessage"),
                   }
             }
+            settle={settle && (() => settle(language))}
             onDrafted={(texts) =>
               onDraft(language, withBlockTexts(value[source], texts))
             }
