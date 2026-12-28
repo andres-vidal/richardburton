@@ -100,6 +100,36 @@ describe("translateAll", () => {
     }
   });
 
+  test("stops at the text it is on when it is aborted, and destroys the translator", async () => {
+    const controller = new AbortController();
+    const destroy = vi.fn();
+    const translate = vi.fn(async (text: string) => {
+      controller.abort();
+      return text;
+    });
+
+    Object.defineProperty(self, "Translator", {
+      configurable: true,
+      value: { create: async () => ({ translate, destroy }) },
+    });
+
+    try {
+      await expect(
+        translateAll(
+          ["Um clássico.", "Reeditado em 1922."],
+          "pt",
+          "en",
+          undefined,
+          controller.signal,
+        ),
+      ).rejects.toThrow();
+      expect(translate).toHaveBeenCalledTimes(1);
+      expect(destroy).toHaveBeenCalledTimes(1);
+    } finally {
+      removeTranslator();
+    }
+  });
+
   test("rejects in a browser without the Translator API", async () => {
     await expect(translateAll(["Um clássico."], "pt", "en")).rejects.toThrow();
   });

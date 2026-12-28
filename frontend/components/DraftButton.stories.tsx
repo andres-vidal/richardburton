@@ -306,3 +306,36 @@ export const ClosedMeanwhile: Story = {
     await expect(args.onDrafted).not.toHaveBeenCalled();
   },
 };
+
+/**
+ * A draft can be stopped while it runs, as when the model takes long to
+ * download. The play test cancels a draft before the translator is ready,
+ * checks that the button can be pressed again and has the focus, and lets the
+ * translator finish. The stopped draft is not passed on, and the next one is.
+ */
+export const Cancelled: Story = {
+  beforeEach: installWaitingTranslator,
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = "Draft the notes from Portuguese";
+
+    await userEvent.click(await canvas.findByRole("button", { name }));
+    await userEvent.click(canvas.getByRole("button", { name: "Cancel draft" }));
+
+    const button = canvas.getByRole("button", { name });
+    await expect(button).toBeEnabled();
+    await expect(button).toHaveFocus();
+    await expect(canvas.queryByRole("alert")).toBeNull();
+
+    releaseTranslator();
+    // The fake reports the download in two steps of 100 ms each.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await expect(args.onDrafted).not.toHaveBeenCalled();
+
+    await userEvent.click(button);
+    await waitFor(() => expect(args.onDrafted).toHaveBeenCalledTimes(1));
+    await expect(
+      canvas.queryByRole("button", { name: "Cancel draft" }),
+    ).toBeNull();
+  },
+};
