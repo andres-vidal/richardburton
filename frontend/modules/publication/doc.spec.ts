@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import * as Y from "yjs";
 
+import { paragraph } from "test/rich-text-fixtures";
 import * as Doc from "./doc";
 import { empty, type Publication } from "./model";
 
@@ -28,6 +29,29 @@ function pair() {
   return { here, there, sync };
 }
 
+/**
+ * Adds to `doc` a row as it was written before notes and sources had two
+ * languages: its notes under `notes` and its sources under `sources`. Returns
+ * the row's `Y.Map`.
+ */
+function addLegacyRow(
+  doc: Y.Doc,
+  id: string,
+  fields: { title: string; notes?: unknown; sources: string[] },
+): Y.Map<unknown> {
+  const row = new Y.Map<unknown>();
+  const sources = new Y.Array<string>();
+
+  sources.push(fields.sources);
+  row.set("title", fields.title);
+  row.set("notes", fields.notes ?? null);
+  row.set("sources", sources);
+  doc.getMap("rows").set(id, row);
+  doc.getArray("order").push([id]);
+
+  return row;
+}
+
 describe("reading and writing", () => {
   test("a row goes in and comes back out", () => {
     const doc = new Y.Doc();
@@ -35,13 +59,40 @@ describe("reading and writing", () => {
       title: "Dom Casmurro",
       authors: ["Helen Caldwell"],
       year: "1953",
-      sources: ["Caldwell, Helen. Introduction, 1953."],
+      sourcesPt: ["Caldwell, Helen. Introdução, 1953."],
+      sourcesEn: ["Caldwell, Helen. Introduction, 1953."],
     });
 
     Doc.addRow(doc, "a", row);
 
     expect(Doc.readRow(doc, "a")).toEqual(row);
     expect(Doc.keys(doc)).toEqual(["a"]);
+  });
+
+  test("a row written before notes and sources had two languages reads them as Portuguese", () => {
+    const doc = new Y.Doc();
+    const notes = [paragraph("Primeira edição.")];
+
+    addLegacyRow(doc, "a", {
+      title: "Dom Casmurro",
+      notes,
+      sources: ["Caldwell, Helen. Introdução, 1953."],
+    });
+
+    const read = Doc.readRow(doc, "a")!;
+
+    expect(read.notesPt).toEqual(notes);
+    expect(read.sourcesPt).toEqual(["Caldwell, Helen. Introdução, 1953."]);
+    expect(read).not.toHaveProperty("notes");
+    expect(read).not.toHaveProperty("sources");
+
+    Doc.setField(doc, "a", "notesPt", null);
+    Doc.setField(doc, "a", "sourcesPt", [...read.sourcesPt, "Ficha."]);
+
+    expect(Doc.readRow(doc, "a")).toMatchObject({
+      notesPt: null,
+      sourcesPt: ["Caldwell, Helen. Introdução, 1953.", "Ficha."],
+    });
   });
 
   test("a row the document does not hold reads as nothing", () => {
@@ -140,18 +191,22 @@ describe("two people at once", () => {
   test("a source added on each side keeps both", () => {
     const { here, there, sync } = pair();
 
-    Doc.addRow(here, "a", publication({ title: "Dom Casmurro", sources: [] }));
+    Doc.addRow(
+      here,
+      "a",
+      publication({ title: "Dom Casmurro", sourcesEn: [] }),
+    );
     sync();
 
-    Doc.setField(here, "a", "sources", [
+    Doc.setField(here, "a", "sourcesEn", [
       "Caldwell, Helen. Introduction, 1953.",
     ]);
-    Doc.setField(there, "a", "sources", [
+    Doc.setField(there, "a", "sourcesEn", [
       "Gledson, John. Deceptive Realism, 1984.",
     ]);
     sync();
 
-    const kept = Doc.readRow(here, "a")?.sources ?? [];
+    const kept = Doc.readRow(here, "a")?.sourcesEn ?? [];
 
     expect(kept).toHaveLength(2);
     expect(kept).toEqual(
@@ -160,22 +215,81 @@ describe("two people at once", () => {
         "Gledson, John. Deceptive Realism, 1984.",
       ]),
     );
-    expect(Doc.readRow(there, "a")?.sources).toEqual(kept);
+    expect(Doc.readRow(there, "a")?.sourcesEn).toEqual(kept);
+  });
+
+  test("a source added on each side of a row from before the two languages keeps both", () => {
+    const { here, there, sync } = pair();
+
+    addLegacyRow(here, "a", {
+      title: "Dom Casmurro",
+      sources: ["Caldwell, Helen. Introdução, 1953."],
+    });
+    sync();
+
+    Doc.setField(here, "a", "sourcesPt", [
+      "Caldwell, Helen. Introdução, 1953.",
+      "Ficha.",
+    ]);
+    Doc.setField(there, "a", "sourcesPt", [
+      "Caldwell, Helen. Introdução, 1953.",
+      "Prefácio.",
+    ]);
+    Doc.setField(here, "a", "sourcesEn", ["Index card."]);
+    Doc.setField(there, "a", "sourcesEn", ["Foreword."]);
+    sync();
+
+    const kept = Doc.readRow(here, "a")!;
+
+    expect(kept.sourcesPt[0]).toBe("Caldwell, Helen. Introdução, 1953.");
+    expect([...kept.sourcesPt].sort()).toEqual([
+      "Caldwell, Helen. Introdução, 1953.",
+      "Ficha.",
+      "Prefácio.",
+    ]);
+    expect([...kept.sourcesEn].sort()).toEqual(["Foreword.", "Index card."]);
+    expect(Doc.readRow(there, "a")).toEqual(kept);
+  });
+
+  test("a source added to a row from before the two languages is relayed and undone alone", () => {
+    const { here, there, sync } = pair();
+
+    addLegacyRow(here, "a", { title: "Dom Casmurro", sources: [] });
+    sync();
+
+    // Relays what `isLocal` says must be relayed, as an open document does.
+    here.on("update", (update: Uint8Array, origin: unknown) => {
+      if (Doc.isLocal(origin)) Y.applyUpdate(there, update);
+    });
+
+    const undo = Doc.undoManager(here);
+
+    Doc.setField(here, "a", "sourcesEn", ["Index card."]);
+    expect(Doc.readRow(there, "a")?.sourcesEn).toEqual(["Index card."]);
+
+    Doc.setField(there, "a", "sourcesEn", ["Index card.", "Foreword."]);
+    sync();
+    undo.undo();
+
+    expect(Doc.readRow(here, "a")?.sourcesEn).toEqual(["Foreword."]);
+    expect(Doc.readRow(there, "a")?.sourcesEn).toEqual(["Foreword."]);
   });
 
   // `setField` edits the existing `Y.Array` on each write, so after two writes
   // the field reads back as the second value.
   test("sources stay a list that merges however many times they are written", () => {
     const doc = new Y.Doc();
-    Doc.addRow(doc, "a", publication({ title: "Dom Casmurro", sources: [] }));
+    Doc.addRow(doc, "a", publication({ title: "Dom Casmurro", sourcesEn: [] }));
 
-    Doc.setField(doc, "a", "sources", ["Caldwell, Helen. Introduction, 1953."]);
-    Doc.setField(doc, "a", "sources", [
+    Doc.setField(doc, "a", "sourcesEn", [
+      "Caldwell, Helen. Introduction, 1953.",
+    ]);
+    Doc.setField(doc, "a", "sourcesEn", [
       "Caldwell, Helen. Introduction, 1953.",
       "Gledson, John. Deceptive Realism, 1984.",
     ]);
 
-    expect(Doc.readRow(doc, "a")?.sources).toEqual([
+    expect(Doc.readRow(doc, "a")?.sourcesEn).toEqual([
       "Caldwell, Helen. Introduction, 1953.",
       "Gledson, John. Deceptive Realism, 1984.",
     ]);

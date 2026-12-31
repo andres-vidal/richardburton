@@ -5,11 +5,15 @@ import SourcesEditor from "components/SourcesEditor";
 import {
   usePublication,
   usePublicationMarking,
+  useHasStoredSources,
   usePublicationSources,
-  useStoredPublicationSources,
   useUnsourcedPublicationCount,
 } from "modules/publication/hooks";
-import { type PublicationId } from "modules/publication/model";
+import {
+  hasSources,
+  LANGUAGES,
+  type PublicationId,
+} from "modules/publication/model";
 import type { PublicationIndex } from "modules/publication/store";
 import {
   PublicationStoreProvider,
@@ -33,7 +37,7 @@ import QueueListbox from "./QueueListbox";
 const SourcedTitle: FC<{ id: PublicationId }> = ({ id }) => {
   const t = useTranslations("backfill");
   const publication = usePublication(id);
-  const sourced = useStoredPublicationSources(id).length > 0;
+  const sourced = useHasStoredSources(id);
 
   return (
     <>
@@ -79,8 +83,9 @@ export const SourcesQueue: FC<{
  * The pane for the publication `id`: its title, translators and the rest of
  * its record, its place in the queue, and the sources editor. The save button
  * reads Save on the last publication, which has no next one, and Save & next
- * otherwise. It is disabled while the publication has no sources or a save
- * runs, since Skip is the way past a publication without sources.
+ * otherwise. It is disabled while the publication has no sources in either
+ * language, or only blank ones, or while a save runs, since Skip is the way past a publication without
+ * sources.
  */
 export const BackfillStep: FC<{
   id: PublicationId;
@@ -126,7 +131,7 @@ export const BackfillStep: FC<{
 
       <SourcesEditor
         value={sources}
-        onChange={(next) => setSources(store, id, next)}
+        onChange={(language, next) => setSources(store, id, language, next)}
       />
 
       <div className="flex gap-3 justify-end mt-auto">
@@ -142,7 +147,9 @@ export const BackfillStep: FC<{
           width="fit"
           size="medium"
           loading={saving}
-          disabled={sources.length === 0}
+          disabled={
+            !LANGUAGES.some((language) => hasSources(sources[language]))
+          }
           onClick={onSave}
         />
       </div>

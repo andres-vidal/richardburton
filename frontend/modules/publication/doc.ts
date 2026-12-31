@@ -3,8 +3,9 @@ import * as Y from "yjs";
 import { isEqual } from "lodash";
 
 import {
-  empty,
+  fromStored,
   idFromText,
+  SOURCES_KEYS,
   type Publication,
   type PublicationError,
   type PublicationId,
@@ -27,8 +28,16 @@ import {
  * Each field is stored as a plain value, so when two people write the same
  * field, Yjs keeps one of the two values. This is the right result for a title,
  * since merging two titles character by character would give a title neither
- * person typed. `sources` is the exception. It is stored as a `Y.Array`, so
- * when two people each add a source, both sources are kept.
+ * person typed. The sources of each language, `sourcesPt` and `sourcesEn`, are
+ * the exception. Each list is stored as a `Y.Array`, so when two people each
+ * add a source, both sources are kept.
+ *
+ * A row written before notes and sources had two languages holds its notes
+ * under `notes` and its sources under `sources`. The server stores a document
+ * as Yjs updates it does not parse, so such rows cannot be rewritten in the
+ * database. `publicationOf` reads them as the notes and the sources in
+ * Portuguese instead, and `listOf` finds the array an edit to their sources
+ * goes to.
  *
  * The document also holds the results of the last checks, so that a row is
  * checked once and everyone reads the result. `validations` maps a row key to
@@ -152,12 +161,22 @@ function rowOf(publication: Publication): Y.Map<unknown> {
   const row = new Y.Map<unknown>();
 
   Object.entries(publication).forEach(([key, value]) => {
-    // `sources` is stored as a `Y.Array`, so sources that two people add at
-    // the same time are both kept. Every other field is a plain value.
-    row.set(key, key === "sources" ? asArray(value as string[]) : value);
+    row.set(key, stored(key, value));
   });
 
   return row;
+}
+
+// Returns a field's value as a row holds it. The sources of either language
+// are held as a `Y.Array`, so sources that two people add at the same time
+// are both kept. Every other field is held as the plain value.
+function stored(key: string, value: unknown): unknown {
+  return isList(key) ? asArray(value as string[]) : value;
+}
+
+// Returns whether a row holds the field `key` as a `Y.Array`.
+function isList(key: string): boolean {
+  return (Object.values(SOURCES_KEYS) as string[]).includes(key);
 }
 
 function asArray(values: string[]): Y.Array<string> {
@@ -169,16 +188,18 @@ function asArray(values: string[]): Y.Array<string> {
 
 /**
  * Reads a row's `Y.Map` back into a `Publication`, turning each `Y.Array` into
- * a plain array. A field the row does not hold keeps its value from `empty()`.
+ * a plain array. A field the row does not hold keeps its value from `empty()`,
+ * and a row written before notes and sources had two languages is read as the
+ * current shape (see `fromStored`).
  */
 function publicationOf(row: Y.Map<unknown>): Publication {
-  const publication = { ...empty() } as Record<string, unknown>;
+  const fields: Record<string, unknown> = {};
 
   row.forEach((value, key) => {
-    publication[key] = value instanceof Y.Array ? value.toArray() : value;
+    fields[key] = value instanceof Y.Array ? value.toArray() : value;
   });
 
-  return publication as Publication;
+  return fromStored(fields);
 }
 
 /** Returns the row keys in reading order. */
@@ -406,9 +427,9 @@ function measuredKeys(doc: Y.Doc): PublicationId[] {
  *
  * A field stored as a `Y.Array` is edited in place with `editList`, so an entry
  * another person added at the same time is kept. `rowOf` decides which fields
- * are stored this way. Replacing the `Y.Array` with a plain array would also
- * make every later edit to the field replace it instead of merging. Any other
- * field is replaced.
+ * are stored this way, and `listOf` returns the array. Replacing the `Y.Array`
+ * with a plain array would also make every later edit to the field replace it
+ * instead of merging. Any other field is replaced.
  */
 function setField(
   doc: Y.Doc,
@@ -419,13 +440,82 @@ function setField(
   const row = rows(doc).get(String(id));
   if (!row) return;
 
-  const held = row.get(attribute);
+  if (isList(attribute)) {
+    const list = listOf(doc, String(id), row, attribute);
+    write(doc, () => editList(list, value as string[]));
+  } else {
+    write(doc, () => row.set(attribute, value));
+  }
+}
 
-  write(doc, () =>
-    held instanceof Y.Array
-      ? editList(held as Y.Array<string>, value as string[])
-      : row.set(attribute, value),
-  );
+/**
+ * Returns the `Y.Array` that holds the list field `attribute` of `row`, whose
+ * key is `key`.
+ *
+ * A row written before sources had two languages may lack the field. Its
+ * sources in Portuguese are then the array under `sources`, which is where
+ * `publicationOf` reads them from. Its sources in English have no array, so
+ * `addSharedList` adds an empty one.
+ */
+function listOf(
+  doc: Y.Doc,
+  key: string,
+  row: Y.Map<unknown>,
+  attribute: string,
+): Y.Array<string> {
+  const held =
+    row.get(attribute) ??
+    (attribute === SOURCES_KEYS.pt ? row.get("sources") : undefined);
+
+  if (held instanceof Y.Array) return held as Y.Array<string>;
+
+  addSharedList(doc, key, row, attribute);
+
+  return row.get(attribute) as Y.Array<string>;
+}
+
+/**
+ * Sets the field `attribute` of `row` to an empty `Y.Array` that is the same
+ * array in every copy of the document that adds it.
+ *
+ * When two people set the same field of a `Y.Map`, Yjs keeps one of the two
+ * values, so two arrays made separately would lose the entries of one. Yjs
+ * identifies each change by the client id that made it and a counter, and
+ * ignores a change it already has. The array is therefore added under a client
+ * id computed from the row and the field, which makes it one change however
+ * many people add it. The entries are added under each person's own client id.
+ *
+ * The origin is `CHECKED`, so the array is saved and relayed, and an undo does
+ * not remove it.
+ */
+function addSharedList(
+  doc: Y.Doc,
+  key: string,
+  row: Y.Map<unknown>,
+  attribute: string,
+): void {
+  doc.transact(() => {
+    const own = doc.clientID;
+
+    doc.clientID = clientIdFor(`${key}/${attribute}`);
+    try {
+      row.set(attribute, new Y.Array<string>());
+    } finally {
+      doc.clientID = own;
+    }
+  }, CHECKED);
+}
+
+// Returns the 32-bit FNV-1a hash of `text`. Yjs client ids are unsigned 32-bit
+// integers, so the hash is a valid one.
+function clientIdFor(text: string): number {
+  let hash = 0x811c9dc5;
+
+  for (const byte of new TextEncoder().encode(text)) {
+    hash = Math.imul(hash ^ byte, 0x01000193);
+  }
+
+  return hash >>> 0;
 }
 
 /**
@@ -447,6 +537,7 @@ function editList(held: Y.Array<string>, next: string[]): void {
   if (common < next.length) held.push(next.slice(common));
 }
 
+// Returns how many entries at the start of `before` and `after` are equal.
 function sharedPrefix(before: string[], after: string[]): number {
   const limit = Math.min(before.length, after.length);
 
